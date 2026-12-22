@@ -159,24 +159,25 @@ function cases(fini){const i=$('#po-code'),L=[...O.querySelectorAll('.po-6 i')];
 /* ---------- connexion ---------- */
 function attente(){const e=lit('porte-essais')||{n:0,t:0},r=e.n>=5?Math.ceil((e.t+3e4-Date.now())/1e3):0;return r>0?r:0}
 const rate=()=>{const e=lit('porte-essais')||{n:0};met('porte-essais',{n:e.n+1,t:Date.now()})};
-function connexion(){
-  const f=ecran('id',`<h1>Qui va là&nbsp;?</h1><p>Connecte-toi pour ouvrir ta route des trophées.</p>
+function connexion(mfa){mfa=mfa===true;
+  const f=ecran('id',`${mfa?'<h1>C’est bien toi&nbsp;?</h1><p>Retape ton mot de passe, puis un code, pour afficher ta clé MFA.</p>':'<h1>Qui va là&nbsp;?</h1><p>Connecte-toi pour ouvrir ta route des trophées.</p>'}
 <label>Identifiant<input id="po-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
 <label>Mot de passe<input id="po-m" name="password" type="password" autocomplete="current-password" required></label>
-<div class="po-a"><button class="po-o">Continuer</button></div>`);
+<div class="po-a"><button class="po-o">Continuer</button>${mfa?'<button type="button" class="po-l">Annuler</button>':''}</div>`);
+  if(mfa)$('.po-l').onclick=()=>retire();
   $('#po-u').focus();f.oninput=()=>roue(24);
   f.onsubmit=async v=>{v.preventDefault();const u=$('#po-u').value,m=$('#po-m').value,b=$('.po-o');
     if(!u.trim()||!m)return non('Remplis ton identifiant et ton mot de passe.');
     const a=attente();if(a)return non(`Trop d’essais. Réessaie dans ${a} secondes.`);
     b.disabled=true;dit('');tourne(true);const d=await decoffre(u,m);b.disabled=false;
     if(!d){rate();$('#po-m').value='';$('#po-m').focus();return non('Identifiant ou mot de passe incorrect.')}
-    second(d,u,m)}}
-function second(d,u,m){
+    second(d,u,m,mfa)}}
+function second(d,u,m,mfa){
   ecran('code',`<h1>Plus que 6&nbsp;chiffres</h1><p>Ouvre ton appli d’authentification et tape le code «&nbsp;Route des trophées&nbsp;». Chaque chiffre retire un verrou.</p>${CASES}<div class="po-a"><button type="button" class="po-l">Revenir au mot de passe</button></div>`);
-  $('.po-l').onclick=connexion;compte();
+  $('.po-l').onclick=()=>connexion(mfa);compte();
   cases(async c=>{const a=attente();if(a)return non(`Trop d’essais. Réessaie dans ${a} secondes.`);
     await dodo(calme.matches?0:350);
-    if(await bonCode(d.s,c)){met('porte-essais',null);clearInterval(horloge);
+    if(await bonCode(d.s,c)){met('porte-essais',null);clearInterval(horloge);if(mfa)return montre(d);
       if(coffre.v===1&&cleG()){dit('Code bon. Je renforce ton accès, une seule fois. Garde la page ouverte.');const n=await ferme(u,m,d.s);if(!await enregistre(n)){await donne(await cleDonnees({p:n.p},coffre));return entre()}}
       await donne(coffre.v===2?await cleDonnees(d,coffre):null);await entre()}
     else{rate();await non('Ce code n’est pas bon. Prends celui affiché en ce moment.')}})}
@@ -194,14 +195,22 @@ function creation(){
     if(!u)return non('Choisis un identifiant.');if(m.length<MIN)return non(`Il faut au moins ${MIN} caractères.`);if(new Set(m).size<7)return non('Ce mot de passe est trop simple.');
     if(m.toLowerCase().includes(u.toLowerCase())&&u.length>3)return non('Ne mets pas ton identifiant dans le mot de passe.');
     if(m!==$('#po-m2').value)return non('Les deux mots de passe sont différents.');appli(u,m)}}
-async function appli(u,m){
-  const s=nouveauSecret(),url=`otpauth://totp/${encodeURIComponent('Route des trophées')}:${encodeURIComponent(u)}?secret=${s}&issuer=${encodeURIComponent('Route des trophées')}&algorithm=SHA1&digits=6&period=30`;
-  ecran('qr',`<h1>Relie ton téléphone</h1><p>Scanne ce code avec Mots de passe d’Apple, Google Authenticator ou Microsoft Authenticator, puis tape les 6 chiffres.</p>
-<p class="po-mob"><a class="po-o">Ajouter à mon appli</a></p><div class="po-qr"><span class="po-qi"></span><div>Ou recopie cette clé&nbsp;:<br><code>${s.match(/.{4}/g).join(' ')}</code><br><button type="button" class="po-l" id="po-cp">Copier la clé</button></div></div>${CASES}<div class="po-a"><button type="button" class="po-l" id="po-re">Revenir</button></div>`);
-  $('.po-mob a').href=url;$('#po-re').onclick=creation;
+const FICHE=s=>`<p class="po-mob"><a class="po-o">Ajouter à mon appli</a></p><div class="po-qr"><span class="po-qi"></span><div>Ou recopie cette clé&nbsp;:<br><code>${s.match(/.{4}/g).join(' ')}</code><br><button type="button" class="po-l" id="po-cp">Copier la clé</button></div></div>`;
+async function fiche(u,s){
+  const url=`otpauth://totp/${encodeURIComponent('Route des trophées')}:${encodeURIComponent(u)}?secret=${s}&issuer=${encodeURIComponent('Route des trophées')}&algorithm=SHA1&digits=6&period=30`;
+  $('.po-mob a').href=url;
   $('#po-cp').onclick=async v=>{try{await navigator.clipboard.writeText(s);v.target.textContent='Clé copiée'}catch(_){v.target.textContent='Sélectionne-la à la main'}};
   if(!window.qrcode)await new Promise(r=>{const x=document.createElement('script');x.src='qr.js';x.onload=x.onerror=r;document.head.append(x)});
-  if(O&&$('.po-qi')&&window.qrcode){const q=qrcode(0,'M');q.addData(url);q.make();$('.po-qi').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
+  if(O&&$('.po-qi')&&window.qrcode){const q=qrcode(0,'M');q.addData(url);q.make();$('.po-qi').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}}
+/* même clé sur un autre appareil ; l'écran se referme seul au bout de 2 minutes */
+function montre(d){
+  const f=ecran('cle',`<h1>Ta clé MFA</h1><p>Colle-la dans ton gestionnaire de mots de passe, au champ «&nbsp;code à usage unique&nbsp;» ou «&nbsp;TOTP&nbsp;». Il donnera les mêmes codes que ton téléphone, qui continue de marcher.</p>${FICHE(d.s)}<div class="po-a"><button class="po-o">Terminé</button></div>`);
+  f.classList.add('pt');verrous(6);fiche(d.u,d.s);const t=setTimeout(()=>f.isConnected&&retire(),12e4);f.onsubmit=v=>{v.preventDefault();clearTimeout(t);retire()}}
+async function appli(u,m){
+  const s=nouveauSecret();
+  ecran('qr',`<h1>Relie ton téléphone</h1><p>Scanne ce code avec Mots de passe d’Apple, Google Authenticator ou Microsoft Authenticator, puis tape les 6 chiffres.</p>
+${FICHE(s)}${CASES}<div class="po-a"><button type="button" class="po-l" id="po-re">Revenir</button></div>`);
+  $('#po-re').onclick=creation;await fiche(u,s);
   compte();
   cases(async c=>{if(!await bonCode(s,c))return non('Ce code n’est pas bon. Prends celui affiché en ce moment.');
     clearInterval(horloge);dit('Code bon. J’enregistre ton accès, garde la page ouverte.');
@@ -218,8 +227,8 @@ function pied(){let b=document.getElementById('po-dx');
   if(coffre&&!b){b=document.createElement('button');b.id='po-dx';b.className='raf';b.title='Me déconnecter';b.setAttribute('aria-label','Me déconnecter');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>';b.onclick=sort;document.body.append(b)}
   else if(!coffre&&b)b.remove();
   const p=document.getElementById('po-pied');if(!p)return;
-  p.innerHTML=coffre?'<button class="lk" data-po="sort">Me déconnecter</button> <button class="lk" data-po="neuf">Changer mon accès</button>':'<button class="lk" data-po="neuf">Protéger la page par un mot de passe</button>';
-  p.onclick=v=>{const a=v.target.dataset.po;if(a==='sort')sort()
+  p.innerHTML=coffre?'<button class="lk" data-po="sort">Me déconnecter</button> <button class="lk" data-po="mfa">Afficher ma clé MFA</button> <button class="lk" data-po="neuf">Changer mon accès</button>':'<button class="lk" data-po="neuf">Protéger la page par un mot de passe</button>';
+  p.onclick=v=>{const a=v.target.dataset.po;if(a==='sort')sort();if(a==='mfa')connexion(true)
     if(a==='neuf'){if(!cleG()&&window.reglage)return window.reglage('Il faut d’abord ta clé GitHub sur cet appareil.');creation()}}}
 
 /* au bout de 8 heures, la porte se referme, même si la page est restée ouverte */
