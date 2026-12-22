@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       coffre:
-        description: Coffre chiffré
+        description: Coffre chiffré, ou « vide » pour remettre l'accès à zéro
         required: true
         type: string
 permissions:
@@ -24,6 +24,9 @@ jobs:
           python3 - <<'PY'
           import base64, json, os, sys
           try:
+              if os.environ["COFFRE"].strip() == "vide":  # remise à zéro : la page redevient ouverte
+                  json.dump({}, open("acces.json", "w"))
+                  sys.exit(0)
               c = json.loads(os.environ["COFFRE"])
               assert set(c) == {"v", "n", "sel", "iv", "c"} and c["v"] == 1
               assert type(c["n"]) is int and 600000 <= c["n"] <= 5000000
