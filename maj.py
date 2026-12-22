@@ -1,4 +1,4 @@
-"""Lit le profil Brawl Stars et écrit data/profil.json s'il a changé."""
+"""Lit le profil Brawl Stars et écrit data/profil.json avec l'heure de lecture."""
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 
@@ -34,12 +34,6 @@ def main():
     neuf = {"total": j["trophies"], "record": j.get("highestTrophies", j["trophies"]),
             "brawlers": {b["name"]: [b["power"], b["trophies"], b.get("highestTrophies", b["trophies"])] for b in j["brawlers"]}}
     now = datetime.now(timezone.utc)
-    try:
-        with open(SORTIE, encoding="utf-8") as f: vieux = json.load(f)
-        age = (now - datetime.fromisoformat(vieux.pop("maj"))).total_seconds()
-        if vieux == neuf and age < 6 * 3600:
-            print("Rien de nouveau."); return
-    except (OSError, ValueError, KeyError): pass
     os.makedirs("data", exist_ok=True)
     with open(SORTIE, "w", encoding="utf-8") as f:
         json.dump({"maj": now.isoformat(timespec="seconds"), **neuf}, f, ensure_ascii=False)
