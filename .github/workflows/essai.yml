@@ -1,0 +1,11 @@
+name: Essai
+on:
+  push:
+    paths: [.github/workflows/essai.yml]
+permissions: {}
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: python3 -c "import cryptography,sys;print('VERSION',cryptography.__version__,sys.version)" || echo VERSION absent
