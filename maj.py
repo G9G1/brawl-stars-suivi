@@ -38,6 +38,8 @@ def main():
         rot = [[e["event"]["mode"], e["event"]["map"], e["endTime"]] for e in lire(cle, "/events/rotation") or [] if e["event"].get("map")]
         if rot: neuf["rotation"] = rot
     except (SystemExit, KeyError, TypeError) as x: print("Cartes en cours indisponibles :", x)
+    print("CHAMPS", sorted(j), sorted({k for b in j["brawlers"] for k in b}))
+    print("EXEMPLE", json.dumps([b for b in j["brawlers"] if b["name"] in ("RUBY", "EDGAR")], ensure_ascii=False)[:3500])
     now = datetime.now(timezone.utc)
     os.makedirs("data", exist_ok=True)
     with open(SORTIE, "w", encoding="utf-8") as f:
