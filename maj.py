@@ -38,13 +38,13 @@ def main():
         rot = [[e["event"]["mode"], e["event"]["map"], e["endTime"]] for e in lire(cle, "/events/rotation") or [] if e["event"].get("map")]
         if rot: neuf["rotation"] = rot
     except (SystemExit, KeyError, TypeError) as x: print("Cartes en cours indisponibles :", x)
-    # Numéros des brawlers, gadgets et pouvoirs : lus une seule fois.
-    if not os.path.exists("data/ref.json"):
+    # Numéros des modes de jeu : lus une seule fois.
+    if not os.path.exists("data/modes.json"):
         try:
-            ref = {b["name"]: [b["id"], {g["name"]: g["id"] for g in b.get("gadgets", [])}, {g["name"]: g["id"] for g in b.get("starPowers", [])}] for b in lire(cle, "/brawlers")["items"]}
             os.makedirs("data", exist_ok=True)
-            with open("data/ref.json", "w", encoding="utf-8") as f: json.dump(ref, f, ensure_ascii=False)
-        except (SystemExit, KeyError, TypeError) as x: print("Numéros indisponibles :", x)
+            with open("data/modes.json", "w", encoding="utf-8") as f:
+                json.dump({"modes": lire(cle, "/gamemodes"), "rotation": lire(cle, "/events/rotation")}, f, ensure_ascii=False)
+        except (SystemExit, KeyError, TypeError) as x: print("Modes indisponibles :", x)
     now = datetime.now(timezone.utc)
     os.makedirs("data", exist_ok=True)
     with open(SORTIE, "w", encoding="utf-8") as f:
