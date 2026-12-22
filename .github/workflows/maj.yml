@@ -4,7 +4,7 @@ on:
     - cron: "3-58/5 * * * *"
   push:
     branches: [main]
-    paths: [maj.py, classement.py, parties.py, plan.py, .github/workflows/maj.yml]
+    paths: [maj.py, coffre.py, classement.py, parties.py, plan.py, .github/workflows/maj.yml]
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,19 +15,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Récupérer les dernières données
         run: |
           if git fetch --depth=1 origin data; then
             git worktree add -B data data FETCH_HEAD
           else
             git worktree add --detach data
-            cd data && git checkout --orphan data && git rm -rfq .
+            cd data && git checkout --orphan data && git rm -rfq . && cd ..
           fi
+          if git fetch -q --depth=1 origin acces; then git show FETCH_HEAD:acces.json > acces.json; fi
       - name: Lire le profil
         env:
           BRAWL_API_KEY: ${{ secrets.BRAWL_API_KEY }}
-        run: python3 maj.py
+        run: python3 coffre.py ouvre && python3 maj.py && python3 coffre.py ferme
       - name: Enregistrer
         working-directory: data
         run: |

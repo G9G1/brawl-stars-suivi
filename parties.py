@@ -38,5 +38,4 @@ def ajouter(items, tag):
     if json.dumps(L) != avant:
         os.makedirs("data", exist_ok=True)
         with open(SORTIE, "w", encoding="utf-8") as f: json.dump(L, f, ensure_ascii=False, separators=(",", ":"))
-    print("Parties gardées :", len(L))
     return L

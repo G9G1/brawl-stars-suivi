@@ -1,10 +1,12 @@
 /* Porte d'entrée : identifiant, mot de passe, puis code à 6 chiffres (TOTP).
    Le mot de passe ne quitte jamais le navigateur : il ouvre un petit coffre chiffré
-   (PBKDF2 + AES-GCM) qui contient le secret de l'appli d'authentification. */
+   (PBKDF2 + AES-GCM) qui contient le secret de l'appli d'authentification et une clé
+   privée RSA. Cette clé privée ouvre la clé des données, elles aussi chiffrées (coffre.py). */
 (()=>{
+if(top!==self){document.documentElement.style.display='none';throw Error('cadre refusé')}
 const LIRE=['https://api.github.com/repos/G9G1/brawl-stars-suivi/contents/acces.json?ref=acces','https://raw.githubusercontent.com/G9G1/brawl-stars-suivi/acces/acces.json'];
 const ECRIRE='https://api.github.com/repos/G9G1/brawl-stars-suivi/actions/workflows/acces.yml/dispatches';
-const TOURS=600000,DUREE=8*36e5,H=document.documentElement,calme=matchMedia('(prefers-reduced-motion:reduce)');
+const TOURS=1200000,MIN=14,DUREE=8*36e5,H=document.documentElement,calme=matchMedia('(prefers-reduced-motion:reduce)');
 const lit=(k,s=localStorage)=>{try{return JSON.parse(s.getItem(k))}catch(_){return null}};
 const met=(k,v,s=localStorage)=>{try{v===null?s.removeItem(k):s.setItem(k,JSON.stringify(v))}catch(_){}};
 const dodo=ms=>new Promise(r=>setTimeout(r,ms));
@@ -18,11 +20,28 @@ async function clef(id,mdp,sel,n){
   const base=await sub.importKey('raw',enc.encode(mdp.normalize('NFKC')),'PBKDF2',false,['deriveKey']);
   const s=new Uint8Array([...sel,...enc.encode(id.trim().toLowerCase().normalize('NFKC'))]);
   return sub.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:s,iterations:n},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+const OAEP={name:'RSA-OAEP',hash:'SHA-256'};
 async function ferme(id,mdp,secret){
+  const P=await sub.generateKey({...OAEP,modulusLength:3072,publicExponent:new Uint8Array([1,0,1])},true,['encrypt','decrypt']),prive=b64(await sub.exportKey('pkcs8',P.privateKey)),pub=b64(await sub.exportKey('spki',P.publicKey));
   const sel=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await clef(id,mdp,sel,TOURS);
-  return{v:1,n:TOURS,sel:b64(sel),iv:b64(iv),c:b64(await sub.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify({u:id.trim(),s:secret}))))}}
+  const C={v:2,n:TOURS,pub,sel:b64(sel),iv:b64(iv),c:b64(await sub.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify({u:id.trim(),s:secret,p:prive}))))};Object.defineProperty(C,'p',{value:prive});return C}
 async function decoffre(id,mdp){
   try{return JSON.parse(dec.decode(await sub.decrypt({name:'AES-GCM',iv:oct(coffre.iv)},await clef(id,mdp,oct(coffre.sel),coffre.n),oct(coffre.c))))}catch(_){return null}}
+/* clé des données, en base64 */
+async function cleDonnees(d,c){return b64(await sub.decrypt({name:'RSA-OAEP'},await sub.importKey('pkcs8',oct(d.p),OAEP,false,['decrypt']),oct(c.k)))}
+let K=null,cleGH=null;
+async function prendK(k){K=k?await sub.importKey('raw',oct(k),'AES-GCM',false,['encrypt','decrypt']):null;if(!K)return;
+  /* la clé GitHub de cet appareil est rangée chiffrée : illisible une fois déconnecté */
+  const clair=lit('brawl-cle'),x=lit('brawl-cle-x');
+  if(clair)await rangeCle(clair);
+  else if(x)try{cleGH=dec.decode(await sub.decrypt({name:'AES-GCM',iv:oct(x.iv)},K,oct(x.c)))}catch(_){met('brawl-cle-x',null)}}
+async function rangeCle(v){cleGH=v;if(!K){met('brawl-cle',v);return}
+  if(v){const iv=crypto.getRandomValues(new Uint8Array(12));met('brawl-cle-x',{iv:b64(iv),c:b64(await sub.encrypt({name:'AES-GCM',iv},K,enc.encode(v)))})}else met('brawl-cle-x',null);met('brawl-cle',null)}
+const cleG=()=>cleGH||lit('brawl-cle');
+window.porteCle={lit:cleG,met:rangeCle};
+/* texte d'un fichier de données -> texte clair */
+window.porteLis=async(t,nom)=>{let j;try{j=JSON.parse(t)}catch(_){return t}if(!j||j.x!==1)return t;if(!K)throw Error('données chiffrées');
+  const z=await sub.decrypt({name:'AES-GCM',iv:oct(j.iv),additionalData:enc.encode(nom)},K,oct(j.c));return new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text()};
 const A32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const nouveauSecret=()=>[...crypto.getRandomValues(new Uint8Array(32))].map(x=>A32[x&31]).join('');
 function de32(s){let b=0,n=0;const o=[];for(const c of s){b=b<<5|A32.indexOf(c);n+=5;if(n>=8){n-=8;o.push(b>>n&255);b&=(1<<n)-1}}return new Uint8Array(o)}
@@ -34,9 +53,9 @@ async function bonCode(secret,c){const p=Math.floor(Date.now()/3e4);for(const d 
 
 /* ---------- lecture du coffre : objet, null (pas d'accès créé) ou undefined (pas de réponse) ---------- */
 const rien=c=>c&&!Object.keys(c).length;
-const valide=c=>c&&c.v===1&&c.n>=1e5&&c.sel&&c.iv&&c.c;
+const valide=c=>c&&(c.v===1||c.v===2&&c.k&&c.pub)&&c.n>=6e5&&c.sel&&c.iv&&c.c;
 async function cherche(){
-  const cle=lit('brawl-cle');
+  const cle=cleG();
   for(const h of[cle&&{Authorization:'Bearer '+cle},{}])if(h)try{
     const q=await fetch(LIRE[0],{headers:{Accept:'application/vnd.github.raw+json',...h},cache:'no-store'});
     if(q.ok){const j=await q.json();if(valide(j))return j;if(rien(j))return null}
@@ -44,9 +63,9 @@ async function cherche(){
   try{const q=await fetch(LIRE[1],{cache:'no-store'});if(q.ok){const j=await q.json();if(valide(j))return j;if(rien(j))return null}if(q.status===404)return null}catch(_){}
 }
 /* ---------- session de l'appareil ---------- */
-const passe=()=>{for(const s of[localStorage,sessionStorage]){const p=lit('porte-ok',s);if(p&&coffre&&p.id===coffre.sel&&p.fin>Date.now()&&p.fin<=Date.now()+DUREE)return true}return false};
-const donne=()=>met('porte-ok',{id:coffre.sel,fin:Date.now()+DUREE});
-const sort=()=>{met('porte-ok',null);met('porte-ok',null,sessionStorage);document.querySelectorAll('dialog[open]').forEach(d=>d.close());scrollTo(0,0);connexion()};
+const passe=()=>{for(const s of[localStorage,sessionStorage]){const p=lit('porte-ok',s);if(p&&coffre&&p.id===coffre.sel&&p.fin>Date.now()&&p.fin<=Date.now()+DUREE&&(coffre.v===1||p.k))return p}return null};
+const donne=async k=>{await prendK(k);met('porte-ok',{id:coffre.sel,fin:Date.now()+DUREE,...k&&{k}})};
+const sort=()=>{met('porte-ok',null);met('porte-ok',null,sessionStorage);H.classList.add('po-f');location.reload()};
 
 /* ---------- habillage ---------- */
 const st=document.createElement('style');st.textContent=`
@@ -151,26 +170,28 @@ function connexion(){
     const a=attente();if(a)return non(`Trop d’essais. Réessaie dans ${a} secondes.`);
     b.disabled=true;dit('');tourne(true);const d=await decoffre(u,m);b.disabled=false;
     if(!d){rate();$('#po-m').value='';$('#po-m').focus();return non('Identifiant ou mot de passe incorrect.')}
-    second(d)}}
-function second(d){
+    second(d,u,m)}}
+function second(d,u,m){
   ecran('code',`<h1>Plus que 6&nbsp;chiffres</h1><p>Ouvre ton appli d’authentification et tape le code «&nbsp;Route des trophées&nbsp;». Chaque chiffre retire un verrou.</p>${CASES}<div class="po-a"><button type="button" class="po-l">Revenir au mot de passe</button></div>`);
   $('.po-l').onclick=connexion;compte();
   cases(async c=>{const a=attente();if(a)return non(`Trop d’essais. Réessaie dans ${a} secondes.`);
     await dodo(calme.matches?0:350);
-    if(await bonCode(d.s,c)){met('porte-essais',null);donne();await entre()}
+    if(await bonCode(d.s,c)){met('porte-essais',null);clearInterval(horloge);
+      if(coffre.v===1&&cleG()){dit('Code bon. Je renforce ton accès, une seule fois. Garde la page ouverte.');const n=await ferme(u,m,d.s);if(!await enregistre(n)){await donne(await cleDonnees({p:n.p},coffre));return entre()}}
+      await donne(coffre.v===2?await cleDonnees(d,coffre):null);await entre()}
     else{rate();await non('Ce code n’est pas bon. Prends celui affiché en ce moment.')}})}
 
 /* ---------- création de l'accès ---------- */
 function creation(){
   const change=!!coffre;
-  const f=ecran('neuf',`<h1>${change?'Change ton accès':'Crée ton accès'}</h1><p>Choisis un mot de passe que tu n’utilises nulle part ailleurs. Il ne quitte pas cet appareil.</p>
+  const f=ecran('neuf',`<h1>${change?'Change ton accès':'Crée ton accès'}</h1><p>C’est lui qui chiffre tes données : prends une phrase de 4 ou 5 mots au hasard, que tu n’utilises nulle part ailleurs. Il ne quitte pas cet appareil.</p>
 <label>Identifiant<input id="po-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40"></label>
-<label>Mot de passe, 12 caractères au moins<input id="po-m" name="password" type="password" autocomplete="new-password"></label>
+<label>Mot de passe, ${MIN} caractères au moins<input id="po-m" name="password" type="password" autocomplete="new-password"></label>
 <label>Encore une fois<input id="po-m2" name="password2" type="password" autocomplete="new-password"></label>
 <div class="po-a"><button class="po-o">Continuer</button><button type="button" class="po-l">${change?'Annuler':'Plus tard'}</button></div>`);
   $('#po-u').focus();f.oninput=()=>roue(24);$('.po-l').onclick=()=>{retire();ouvre();pied()};
   f.onsubmit=v=>{v.preventDefault();const u=$('#po-u').value.trim(),m=$('#po-m').value;
-    if(!u)return non('Choisis un identifiant.');if(m.length<12)return non('Il faut au moins 12 caractères.');
+    if(!u)return non('Choisis un identifiant.');if(m.length<MIN)return non(`Il faut au moins ${MIN} caractères.`);if(new Set(m).size<7)return non('Ce mot de passe est trop simple.');
     if(m.toLowerCase().includes(u.toLowerCase())&&u.length>3)return non('Ne mets pas ton identifiant dans le mot de passe.');
     if(m!==$('#po-m2').value)return non('Les deux mots de passe sont différents.');appli(u,m)}}
 async function appli(u,m){
@@ -184,9 +205,9 @@ async function appli(u,m){
   compte();
   cases(async c=>{if(!await bonCode(s,c))return non('Ce code n’est pas bon. Prends celui affiché en ce moment.');
     clearInterval(horloge);dit('Code bon. J’enregistre ton accès, garde la page ouverte.');
-    const err=await enregistre(await ferme(u,m,s));if(err)return non(err);donne();await entre()})}
+    const n=await ferme(u,m,s),err=await enregistre(n);if(err)return non(err);await donne(await cleDonnees({p:n.p},coffre));await entre()})}
 async function enregistre(C){
-  const cle=lit('brawl-cle');if(!cle)return'Il manque ta clé GitHub sur cet appareil. Ajoute-la dans « Réglage du bouton actualiser ».';
+  const cle=cleG();if(!cle)return'Il manque ta clé GitHub sur cet appareil. Ajoute-la dans « Réglage du bouton actualiser ».';
   let q;try{q=await fetch(ECRIRE,{method:'POST',headers:{Authorization:'Bearer '+cle,Accept:'application/vnd.github+json'},body:JSON.stringify({ref:'main',inputs:{coffre:JSON.stringify(C)}})})}catch(_){return'GitHub ne répond pas. Vérifie ta connexion et retape un code.'}
   if(!q.ok)return[401,403,404].includes(q.status)?'GitHub refuse ta clé. Remplace-la dans « Réglage du bouton actualiser ».':`GitHub a répondu ${q.status}. Retape un code dans un instant.`;
   for(const fin=Date.now()+12e4;Date.now()<fin;){await dodo(3000);const r=await cherche();if(r&&r.sel===C.sel){coffre=r;met('porte-coffre',r);met('porte-abs',null);return''}}
@@ -199,7 +220,7 @@ function pied(){let b=document.getElementById('po-dx');
   const p=document.getElementById('po-pied');if(!p)return;
   p.innerHTML=coffre?'<button class="lk" data-po="sort">Me déconnecter</button> <button class="lk" data-po="neuf">Changer mon accès</button>':'<button class="lk" data-po="neuf">Protéger la page par un mot de passe</button>';
   p.onclick=v=>{const a=v.target.dataset.po;if(a==='sort')sort()
-    if(a==='neuf'){if(!lit('brawl-cle')&&window.reglage)return window.reglage('Il faut d’abord ta clé GitHub sur cet appareil.');creation()}}}
+    if(a==='neuf'){if(!cleG()&&window.reglage)return window.reglage('Il faut d’abord ta clé GitHub sur cet appareil.');creation()}}}
 
 /* au bout de 8 heures, la porte se referme, même si la page est restée ouverte */
 const garde=()=>{if(coffre&&!O&&!passe())sort()};setInterval(garde,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)garde()});
@@ -211,11 +232,13 @@ async function verifie(){const c=await cherche();if(c===undefined)return c;
 function panne(){const f=ecran('id','<h1>Pas de réponse</h1><p>Je n’arrive pas à lire ton accès. Vérifie ta connexion.</p><div class="po-a"><button class="po-o">Réessayer</button></div>');
   f.onsubmit=async v=>{v.preventDefault();$('.po-o').disabled=true;tourne(true);suite(await verifie())}}
 function suite(c){if(c===undefined)return panne();coffre=c;
-  if(c)return passe()?(retire(),ouvre(),pied()):connexion();
-  if(lit('brawl-cle')&&!lit('porte-vu')){met('porte-vu',1);return creation()}
+  if(c){const p=passe();return p?prendK(p.k).then(()=>{retire();ouvre();pied()}):connexion()}
+  if(cleG()&&!lit('porte-vu')){met('porte-vu',1);return creation()}
   retire();ouvre();pied()}
 if(!sub){pret(()=>{ouvre()});return}
-if(coffre&&passe()){ouvre();pret(pied);verifie().then(c=>{if(c===undefined)return;const s=coffre.sel;coffre=c;if(c&&c.sel!==s)pret(connexion);else pret(pied)})}
-else if(coffre){H.classList.add('po-f');pret(connexion);verifie().then(c=>{if(c===undefined||c&&c.sel===coffre.sel)return;pret(()=>suite(c))})}
-else{H.classList.add('po-f');verifie().then(c=>pret(()=>suite(c)))}
+if(coffre&&passe()){prendK(passe().k).then(()=>{ouvre();pret(pied);const s=coffre.sel;return verifie().then(c=>{if(c===undefined||coffre.sel!==s)return;if(c&&c.sel!==s)return sort();coffre=c;pret(pied)})})}
+else if(lit('porte-ok')){met('porte-ok',null);met('porte-ok',null,sessionStorage);depart()}
+else depart();
+function depart(){if(coffre){H.classList.add('po-f');pret(connexion);verifie().then(c=>{if(c===undefined||c&&c.sel===coffre.sel)return;pret(()=>suite(c))})}
+else{H.classList.add('po-f');verifie().then(c=>pret(()=>suite(c)))}}
 })();

@@ -30,7 +30,7 @@ def historique(total, t):
     try:
         with open(SORTIE, encoding="utf-8") as f: h = json.load(f)["histo"]
     except (OSError, ValueError, KeyError):
-        h = [[1797943417, 27211], [1797944241, 27234], [1797946405, 27247]]
+        h = []
     if h and h[-1][1] == total:
         if len(h) > 1 and h[-2][1] == total: h[-1][0] = t
         else: h.append([t, total])
@@ -89,6 +89,6 @@ def main():
     except Exception as x: print("Plan non calculé :", type(x).__name__, x)
     with open(SORTIE, "w", encoding="utf-8") as f:
         json.dump({"maj": now.isoformat(timespec="seconds"), **neuf}, f, ensure_ascii=False)
-    print("Mis à jour :", neuf["total"], "trophées")
+    print("Profil lu.")
 
 if __name__ == "__main__": main()
