@@ -1,0 +1,36 @@
+name: Mise à jour des trophées
+on:
+  schedule:
+    - cron: "2-59/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: maj
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Récupérer les dernières données
+        run: |
+          if git fetch --depth=1 origin data; then
+            git worktree add -B data data FETCH_HEAD
+          else
+            git worktree add --detach data
+            cd data && git checkout --orphan data && git rm -rfq .
+          fi
+      - name: Lire le profil
+        env:
+          BRAWL_API_KEY: ${{ secrets.BRAWL_API_KEY }}
+        run: python3 maj.py
+      - name: Enregistrer
+        working-directory: data
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git config user.name "suivi-brawl"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Trophées à jour"
+          git push -q origin HEAD:data
