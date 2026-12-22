@@ -38,13 +38,6 @@ def main():
         rot = [[e["event"]["mode"], e["event"]["map"], e["endTime"]] for e in lire(cle, "/events/rotation") or [] if e["event"].get("map")]
         if rot: neuf["rotation"] = rot
     except (SystemExit, KeyError, TypeError) as x: print("Cartes en cours indisponibles :", x)
-    # Numéros des modes de jeu : lus une seule fois.
-    if not os.path.exists("data/modes.json"):
-        try:
-            os.makedirs("data", exist_ok=True)
-            with open("data/modes.json", "w", encoding="utf-8") as f:
-                json.dump({"modes": lire(cle, "/gamemodes"), "rotation": lire(cle, "/events/rotation")}, f, ensure_ascii=False)
-        except (SystemExit, KeyError, TypeError) as x: print("Modes indisponibles :", x)
     now = datetime.now(timezone.utc)
     os.makedirs("data", exist_ok=True)
     with open(SORTIE, "w", encoding="utf-8") as f:
