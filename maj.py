@@ -1,6 +1,7 @@
 """Lit le profil Brawl Stars et écrit data/profil.json avec l'heure de lecture."""
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
+import classement
 
 TAG = "#22RLJU8P0"
 BASE = os.environ.get("BS_BASE", "https://bsproxy.royaleapi.dev/v1")
@@ -37,6 +38,25 @@ def historique(total, t):
     if len(h) > 1500: h = h[:-1000:2] + h[-1000:]
     return h
 
+def nouveaux(noms, t):
+    """{nom: heure} des brawlers débloqués depuis moins de 21 jours."""
+    try:
+        with open(SORTIE, encoding="utf-8") as f: v = json.load(f)
+        avant, n = v["brawlers"], v.get("neufs", {})
+    except (OSError, ValueError, KeyError): return {}
+    n = {k: h for k, h in n.items() if t - h < 21 * 86400}
+    if avant: n.update({k: t for k in noms if k not in avant})
+    return n
+
+def a_zero(brawlers, t):
+    """{nom: dernière heure vue à 0 trophée}, gardé 21 jours."""
+    try:
+        with open(SORTIE, encoding="utf-8") as f: v = json.load(f).get("zeros", {})
+    except (OSError, ValueError): v = {}
+    v = {k: h for k, h in v.items() if t - h < 21 * 86400}
+    v.update({k: t for k, b in brawlers.items() if b[1] == 0})
+    return v
+
 def main():
     cle = os.environ.get("BRAWL_API_KEY", "").strip()
     if not cle:
@@ -55,7 +75,10 @@ def main():
     except (SystemExit, KeyError, TypeError) as x: print("Cartes en cours indisponibles :", x)
     now = datetime.now(timezone.utc)
     neuf["histo"] = historique(j["trophies"], int(now.timestamp()))
+    neuf["neufs"] = nouveaux(neuf["brawlers"], int(now.timestamp()))
     os.makedirs("data", exist_ok=True)
+    neuf["zeros"] = a_zero(neuf["brawlers"], int(now.timestamp()))
+    neuf["clas"] = classement.actualiser(now.timestamp())
     with open(SORTIE, "w", encoding="utf-8") as f:
         json.dump({"maj": now.isoformat(timespec="seconds"), **neuf}, f, ensure_ascii=False)
     print("Mis à jour :", neuf["total"], "trophées")

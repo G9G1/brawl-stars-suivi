@@ -4,7 +4,7 @@ on:
     - cron: "3-58/5 * * * *"
   push:
     branches: [main]
-    paths: [maj.py, .github/workflows/maj.yml]
+    paths: [maj.py, classement.py, .github/workflows/maj.yml]
   workflow_dispatch:
 permissions:
   contents: write
