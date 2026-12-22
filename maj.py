@@ -1,7 +1,7 @@
 """Lit le profil Brawl Stars et écrit data/profil.json avec l'heure de lecture."""
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
-import classement
+import classement, parties
 
 TAG = "#22RLJU8P0"
 BASE = os.environ.get("BS_BASE", "https://bsproxy.royaleapi.dev/v1")
@@ -78,6 +78,9 @@ def main():
     neuf["neufs"] = nouveaux(neuf["brawlers"], int(now.timestamp()))
     os.makedirs("data", exist_ok=True)
     neuf["zeros"] = a_zero(neuf["brawlers"], int(now.timestamp()))
+    # Parties jouées : facultatif aussi.
+    try: neuf["part"] = parties.ajouter((lire(cle, f"/players/{urllib.parse.quote(TAG)}/battlelog") or {}).get("items"), TAG)
+    except (SystemExit, OSError) as x: print("Parties indisponibles :", x)
     neuf["clas"] = classement.actualiser(now.timestamp())
     with open(SORTIE, "w", encoding="utf-8") as f:
         json.dump({"maj": now.isoformat(timespec="seconds"), **neuf}, f, ensure_ascii=False)
