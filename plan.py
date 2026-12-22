@@ -1,0 +1,87 @@
+"""Choisit l'étape en cours et les suivantes selon le classement du jour, le stuff et les parties jouées."""
+import json, math, os, re
+
+SORTIE, CLASS = "data/plan.json", "data/classement.json"
+MODES = {"knockout": "Hors-jeu", "bounty": "Prime", "brawlball": "Brawlball", "gemgrab": "Razzia de gemmes", "heist": "Braquage",
+         "hotzone": "Zone réservée", "soloshowdown": "Survivant solo", "duoshowdown": "Survivant duo", "trioshowdown": "Survivant trio"}
+BUTS = [500, 750, 1000, 1250, 1500, 1750, 2000, 2500, 3000]
+DEPART = {"actif": ["RUBY", 290, 1000, 1797943417], "faits": [], "pause": {}}
+SUITE, JOURS = 9, 60
+
+def cle(s): return re.sub(r"[^a-z0-9]", "", s.lower())
+
+def gagne(p):
+    """True, False, ou None pour un match nul."""
+    if p[4] in ("V", "D", "N"): return {"V": True, "D": False, "N": None}[p[4]]
+    if p[5]: return p[5] > 0
+    return p[4] <= (4 if "solo" in p[1].lower() else 2)
+
+def bilan(P):
+    g = [x for x in map(gagne, P) if x is not None]
+    return sum(g), len(g)
+
+def forces(modes):
+    F, M = {}, {}
+    for m in MODES:
+        for c in modes.get(m, []):
+            for i, (b, _) in enumerate(c[4]):
+                v = (10 - i) / len(modes[m]); F[b] = F.get(b, 0) + v
+                M.setdefault(b, {}); M[b][m] = M[b].get(m, 0) + v
+    return F, M
+
+def but(b): return next((x for x in BUTS if x > max(b[1], b[2]) + 30), None)
+
+def calcul(brawlers, jouees, modes, t):
+    F, M = forces(modes); rang = {b: i + 1 for i, b in enumerate(sorted(F, key=F.get, reverse=True))}
+    recent = [p for p in jouees if t - p[0] < JOURS * 86400 and p[3] not in ("friendly", "training")]
+    L = {}
+    for n, b in brawlers.items():
+        k, h, nv, g = cle(n), max(b[1], b[2]), b[0], but(b)
+        if not g: continue
+        mes = [p for p in recent if p[6] == n]; v, tot = bilan(mes)
+        moi = min(1.5, max(.5, (v + 3) / (tot + 6) / .5))
+        s = math.sqrt(F.get(k, 0) + 1) * moi
+        s *= 1.15 if nv >= 11 else 1.07 if nv == 10 else 1 if nv == 9 else .7 if nv == 8 else .5 if nv == 7 else .2
+        s *= .8 + (.1 if b[3] else 0) + (.15 if b[4] else 0)
+        s *= 1.3 if h < 300 else 1.2 if h < 500 else 1 if h < 750 else .7 if h < 1000 else .3
+        mm = dict(M.get(k, {}))
+        for m in MODES:
+            q = [p for p in mes if cle(p[1]) == m]; a, c = bilan(q)
+            if c >= 4: mm[m] = (mm.get(m, 0) + 1) * min(1.6, max(.4, a / c / .5))
+        o = sorted(mm, key=mm.get, reverse=True) + ["brawlball", "gemgrab"]; o = list(dict.fromkeys(o))[:2]
+        r = []
+        if tot >= 8: r.append(f"tu gagnes {round(v / tot * 10)} parties sur 10 avec")
+        if rang.get(k, 99) <= 40: r.append(f"{'le' if rang[k] == 1 else str(rang[k]) + 'e'} plus fort en ce moment")
+        if h < 350: r.append("peu de trophées, donc montée facile")
+        elif nv >= 10: r.append(f"déjà niveau {nv} chez toi")
+        if nv < 9: r.append("à monter au niveau 9 pour aller jusqu’au bout")
+        r = ", ".join(r[:3]) or "bon choix avec ce que tu as"
+        L[n] = [s, [n, b[1], g, MODES[o[0]], MODES[o[1]], r[0].upper() + r[1:]]]
+    return L
+
+def actualiser(brawlers, jouees, t):
+    try:
+        with open(SORTIE, encoding="utf-8") as f: E = json.load(f)
+    except (OSError, ValueError): E = json.loads(json.dumps(DEPART))
+    with open(CLASS, encoding="utf-8") as f: modes = json.load(f)["modes"]
+    if not modes: raise ValueError("classement vide")
+    L = calcul(brawlers, jouees, modes, t); E["pause"] = {k: h for k, h in E["pause"].items() if h > t}
+    ordre = lambda sauf: [n for n in sorted(L, key=lambda n: -L[n][0]) if n not in E["pause"] and n not in sauf]
+    for _ in range(5):
+        a = E["actif"]
+        if a and a[0] in brawlers:
+            if max(brawlers[a[0]][1], brawlers[a[0]][2]) >= a[2]: E["faits"].append([a[0], a[1], a[2], t]); a = None
+            else:
+                der = [p for p in jouees if p[6] == a[0] and p[0] >= a[3]][-10:]; v, n = bilan(der)
+                if n >= 10 and v <= 3: E["pause"][a[0]] = t + 3 * 86400; a = None
+        else: a = None
+        if a: break
+        o = ordre([]); E["actif"] = [o[0], brawlers[o[0]][1], L[o[0]][1][2], t] if o else None
+        if not o: break
+    a = E["actif"]
+    with open(SORTIE, "w", encoding="utf-8") as f: json.dump(E, f, ensure_ascii=False)
+    ligne = lambda n: L[n][1]
+    act = None
+    if a: act = [a[0], a[1], a[2], *(ligne(a[0])[3:] if a[0] in L else ["Brawlball", "Razzia de gemmes", "En cours"])]
+    return {"faits": [[n, d, b, "Brawlball", "Hors-jeu", "Étape finie"] for n, d, b, _ in E["faits"][-20:]], "actif": act,
+            "suite": [ligne(n) for n in ordre([a[0]] if a else [])[:max(5, SUITE - len(E["faits"]))]], "pause": list(E["pause"])}
