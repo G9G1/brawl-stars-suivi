@@ -24,6 +24,19 @@ def lire(cle, chemin):
         time.sleep(5 * (essai + 1))
     return None
 
+def historique(total, t):
+    """Points [heure, trophées] : un nouveau point quand le total change, 1 500 au plus."""
+    try:
+        with open(SORTIE, encoding="utf-8") as f: h = json.load(f)["histo"]
+    except (OSError, ValueError, KeyError):
+        h = [[1797943417, 27211], [1797944241, 27234], [1797946405, 27247]]
+    if h and h[-1][1] == total:
+        if len(h) > 1 and h[-2][1] == total: h[-1][0] = t
+        else: h.append([t, total])
+    else: h.append([t, total])
+    if len(h) > 1500: h = h[:-1000:2] + h[-1000:]
+    return h
+
 def main():
     cle = os.environ.get("BRAWL_API_KEY", "").strip()
     if not cle:
@@ -32,15 +45,16 @@ def main():
     if not j or not j.get("brawlers"):
         print("Serveur indisponible, prochain essai au passage suivant."); return
     neuf = {"total": j["trophies"], "record": j.get("highestTrophies", j["trophies"]),
-            "brawlers": {b["name"]: [b["power"], b["trophies"], b.get("highestTrophies", b["trophies"])] for b in j["brawlers"]}}
+            "brawlers": {b["name"]: [b["power"], b["trophies"], b.get("highestTrophies", b["trophies"]),
+                [g["id"] for g in b.get("gadgets", [])], [g["id"] for g in b.get("starPowers", [])],
+                [g["id"] - 62000000 for g in b.get("gears", [])], len(b.get("hyperCharges", []))] for b in j["brawlers"]}}
     # Cartes en cours : facultatif, la page marche sans.
     try:
         rot = [[e["event"]["mode"], e["event"]["map"], e["endTime"]] for e in lire(cle, "/events/rotation") or [] if e["event"].get("map")]
         if rot: neuf["rotation"] = rot
     except (SystemExit, KeyError, TypeError) as x: print("Cartes en cours indisponibles :", x)
-    print("CHAMPS", sorted(j), sorted({k for b in j["brawlers"] for k in b}))
-    print("EXEMPLE", json.dumps([b for b in j["brawlers"] if b["name"] in ("RUBY", "EDGAR")], ensure_ascii=False)[:3500])
     now = datetime.now(timezone.utc)
+    neuf["histo"] = historique(j["trophies"], int(now.timestamp()))
     os.makedirs("data", exist_ok=True)
     with open(SORTIE, "w", encoding="utf-8") as f:
         json.dump({"maj": now.isoformat(timespec="seconds"), **neuf}, f, ensure_ascii=False)
