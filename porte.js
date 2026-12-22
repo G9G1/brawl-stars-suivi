@@ -4,7 +4,7 @@
 (()=>{
 const LIRE=['https://api.github.com/repos/G9G1/brawl-stars-suivi/contents/acces.json?ref=acces','https://raw.githubusercontent.com/G9G1/brawl-stars-suivi/acces/acces.json'];
 const ECRIRE='https://api.github.com/repos/G9G1/brawl-stars-suivi/actions/workflows/acces.yml/dispatches';
-const TOURS=600000,JOURS=30,H=document.documentElement,calme=matchMedia('(prefers-reduced-motion:reduce)');
+const TOURS=600000,DUREE=8*36e5,H=document.documentElement,calme=matchMedia('(prefers-reduced-motion:reduce)');
 const lit=(k,s=localStorage)=>{try{return JSON.parse(s.getItem(k))}catch(_){return null}};
 const met=(k,v,s=localStorage)=>{try{v===null?s.removeItem(k):s.setItem(k,JSON.stringify(v))}catch(_){}};
 const dodo=ms=>new Promise(r=>setTimeout(r,ms));
@@ -44,8 +44,9 @@ async function cherche(){
   try{const q=await fetch(LIRE[1],{cache:'no-store'});if(q.ok){const j=await q.json();if(valide(j))return j;if(rien(j))return null}if(q.status===404)return null}catch(_){}
 }
 /* ---------- session de l'appareil ---------- */
-const passe=()=>{for(const s of[localStorage,sessionStorage]){const p=lit('porte-ok',s);if(p&&coffre&&p.id===coffre.sel&&p.fin>Date.now())return true}return false};
-const donne=garde=>{met('porte-ok',null);met('porte-ok',{id:coffre.sel,fin:Date.now()+(garde?JOURS*864e5:12*36e5)},garde?localStorage:sessionStorage)};
+const passe=()=>{for(const s of[localStorage,sessionStorage]){const p=lit('porte-ok',s);if(p&&coffre&&p.id===coffre.sel&&p.fin>Date.now()&&p.fin<=Date.now()+DUREE)return true}return false};
+const donne=()=>met('porte-ok',{id:coffre.sel,fin:Date.now()+DUREE});
+const sort=()=>{met('porte-ok',null);met('porte-ok',null,sessionStorage);document.querySelectorAll('dialog[open]').forEach(d=>d.close());scrollTo(0,0);connexion()};
 
 /* ---------- habillage ---------- */
 const st=document.createElement('style');st.textContent=`
@@ -75,7 +76,6 @@ html.po-f body>:not(.coffrage):not(#ciel){visibility:hidden!important}
 .coffrage label{display:block;font-weight:700;margin-bottom:14px}
 .coffrage input:not([type=checkbox]){display:block;width:100%;margin-top:6px;min-height:52px;padding:0 16px;font:600 18px/1 Texte,system-ui,sans-serif;color:#fff;background:#12063f;border:3px solid #6a49e8;border-radius:12px;outline:0;transition:border-color .15s}
 .coffrage input:not([type=checkbox]):focus{border-color:#ffc917}
-.po-g{display:flex!important;gap:10px;align-items:center;min-height:44px;font-weight:500!important;cursor:pointer}.po-g input{width:22px;height:22px;accent-color:#ffc917;margin:0;flex:none}
 .po-o{border:0;border-radius:12px;background:#ffc917;color:#12063f;font:400 21px/1 Titre,Impact,sans-serif;padding:16px 26px 17px;min-height:54px;box-shadow:0 6px 0 #12063f;cursor:pointer;transition:transform .1s,box-shadow .1s;text-decoration:none;display:inline-block}
 .po-o:active{transform:translateY(4px);box-shadow:0 2px 0 #12063f}.po-o:disabled{opacity:.55;cursor:default}
 .po-l{border:0;background:none;color:#ded5ff;text-decoration:underline;text-underline-offset:3px;font:inherit;padding:10px 0;min-height:44px;cursor:pointer}
@@ -94,6 +94,7 @@ html.po-f body>:not(.coffrage):not(#ciel){visibility:hidden!important}
 .po-ex .po-r{transition:transform .75s cubic-bezier(.5,0,.2,1)}
 .po-ex .po-p{animation:po-p .95s .62s cubic-bezier(.5,0,.25,1) forwards}@keyframes po-p{to{transform:rotateY(-112deg)}}
 .po-ex.po-t{animation:po-e .75s 1.28s cubic-bezier(.6,0,.9,.6) forwards}@keyframes po-e{70%{opacity:1}to{transform:scale(7);opacity:0}}
+#po-dx{margin-bottom:70px}#po-dx:hover svg{transform:scale(1.12)}@media (min-width:1280px){#po-dx{margin-bottom:78px}}
 @media (max-width:820px),(max-aspect-ratio:1/1){.coffrage{--px:50%;--d:min(62vw,31vh,360px);--py:calc(var(--d)*.5 + 26px + env(safe-area-inset-top))}
 .po-z{align-items:start;justify-items:center;padding:calc(var(--d) + 50px + env(safe-area-inset-top)) 20px 28px}.po-f1{width:min(420px,100%)}.coffrage h1,.po-f1.pt h1{font-size:clamp(34px,10vw,52px);margin-bottom:12px}
 .po-6{gap:6px}.po-6 i{height:62px;font-size:30px}.po-ls .po-v{opacity:.98}}
@@ -143,21 +144,20 @@ function connexion(){
   const f=ecran('id',`<h1>Qui va là&nbsp;?</h1><p>Connecte-toi pour ouvrir ta route des trophées.</p>
 <label>Identifiant<input id="po-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
 <label>Mot de passe<input id="po-m" name="password" type="password" autocomplete="current-password" required></label>
-<label class="po-g"><input id="po-j" type="checkbox" checked>Rester connecté ${JOURS} jours sur cet appareil</label>
 <div class="po-a"><button class="po-o">Continuer</button></div>`);
-  $('#po-u').focus();f.oninput=v=>{if(v.target.type!=='checkbox')roue(24)};
-  f.onsubmit=async v=>{v.preventDefault();const u=$('#po-u').value,m=$('#po-m').value,j=$('#po-j').checked,b=$('.po-o');
+  $('#po-u').focus();f.oninput=()=>roue(24);
+  f.onsubmit=async v=>{v.preventDefault();const u=$('#po-u').value,m=$('#po-m').value,b=$('.po-o');
     if(!u.trim()||!m)return non('Remplis ton identifiant et ton mot de passe.');
     const a=attente();if(a)return non(`Trop d’essais. Réessaie dans ${a} secondes.`);
     b.disabled=true;dit('');tourne(true);const d=await decoffre(u,m);b.disabled=false;
     if(!d){rate();$('#po-m').value='';$('#po-m').focus();return non('Identifiant ou mot de passe incorrect.')}
-    second(d,j)}}
-function second(d,garde){
+    second(d)}}
+function second(d){
   ecran('code',`<h1>Plus que 6&nbsp;chiffres</h1><p>Ouvre ton appli d’authentification et tape le code «&nbsp;Route des trophées&nbsp;». Chaque chiffre retire un verrou.</p>${CASES}<div class="po-a"><button type="button" class="po-l">Revenir au mot de passe</button></div>`);
   $('.po-l').onclick=connexion;compte();
   cases(async c=>{const a=attente();if(a)return non(`Trop d’essais. Réessaie dans ${a} secondes.`);
     await dodo(calme.matches?0:350);
-    if(await bonCode(d.s,c)){met('porte-essais',null);donne(garde);await entre()}
+    if(await bonCode(d.s,c)){met('porte-essais',null);donne();await entre()}
     else{rate();await non('Ce code n’est pas bon. Prends celui affiché en ce moment.')}})}
 
 /* ---------- création de l'accès ---------- */
@@ -184,7 +184,7 @@ async function appli(u,m){
   compte();
   cases(async c=>{if(!await bonCode(s,c))return non('Ce code n’est pas bon. Prends celui affiché en ce moment.');
     clearInterval(horloge);dit('Code bon. J’enregistre ton accès, garde la page ouverte.');
-    const err=await enregistre(await ferme(u,m,s));if(err)return non(err);donne(true);await entre()})}
+    const err=await enregistre(await ferme(u,m,s));if(err)return non(err);donne();await entre()})}
 async function enregistre(C){
   const cle=lit('brawl-cle');if(!cle)return'Il manque ta clé GitHub sur cet appareil. Ajoute-la dans « Réglage du bouton actualiser ».';
   let q;try{q=await fetch(ECRIRE,{method:'POST',headers:{Authorization:'Bearer '+cle,Accept:'application/vnd.github+json'},body:JSON.stringify({ref:'main',inputs:{coffre:JSON.stringify(C)}})})}catch(_){return'GitHub ne répond pas. Vérifie ta connexion et retape un code.'}
@@ -193,11 +193,16 @@ async function enregistre(C){
   return'GitHub n’a pas confirmé l’enregistrement. Retape un code pour réessayer.'}
 
 /* ---------- bas de page ---------- */
-function pied(){const p=document.getElementById('po-pied');if(!p)return;
+function pied(){let b=document.getElementById('po-dx');
+  if(coffre&&!b){b=document.createElement('button');b.id='po-dx';b.className='raf';b.title='Me déconnecter';b.setAttribute('aria-label','Me déconnecter');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>';b.onclick=sort;document.body.append(b)}
+  else if(!coffre&&b)b.remove();
+  const p=document.getElementById('po-pied');if(!p)return;
   p.innerHTML=coffre?'<button class="lk" data-po="sort">Me déconnecter</button> <button class="lk" data-po="neuf">Changer mon accès</button>':'<button class="lk" data-po="neuf">Protéger la page par un mot de passe</button>';
-  p.onclick=v=>{const a=v.target.dataset.po;if(a==='sort'){met('porte-ok',null);met('porte-ok',null,sessionStorage);scrollTo(0,0);connexion()}
+  p.onclick=v=>{const a=v.target.dataset.po;if(a==='sort')sort()
     if(a==='neuf'){if(!lit('brawl-cle')&&window.reglage)return window.reglage('Il faut d’abord ta clé GitHub sur cet appareil.');creation()}}}
 
+/* au bout de 8 heures, la porte se referme, même si la page est restée ouverte */
+const garde=()=>{if(coffre&&!O&&!passe())sort()};setInterval(garde,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)garde()});
 /* ---------- départ ---------- */
 const pret=f=>document.body&&document.readyState!=='loading'?f():addEventListener('DOMContentLoaded',f,{once:true});
 async function verifie(){const c=await cherche();if(c===undefined)return c;
