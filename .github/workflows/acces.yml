@@ -1,0 +1,41 @@
+name: Enregistrer l'accès
+# Reçoit le coffre déjà chiffré dans le navigateur. Aucun mot de passe ne passe ici.
+on:
+  workflow_dispatch:
+    inputs:
+      coffre:
+        description: Coffre chiffré
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: acces
+jobs:
+  acces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier puis enregistrer
+        env:
+          COFFRE: ${{ inputs.coffre }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, sys
+          try:
+              c = json.loads(os.environ["COFFRE"])
+              assert set(c) == {"v", "n", "sel", "iv", "c"} and c["v"] == 1
+              assert type(c["n"]) is int and 600000 <= c["n"] <= 5000000
+              taille = {k: len(base64.b64decode(c[k], validate=True)) for k in ("sel", "iv", "c")}
+              assert taille["sel"] == 16 and taille["iv"] == 12 and 40 <= taille["c"] <= 600
+          except Exception:
+              sys.exit("Coffre invalide, rien n'est changé.")
+          json.dump(c, open("acces.json", "w"))
+          PY
+          git config user.name "suivi-brawl"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          B=$(git hash-object -w acces.json)
+          T=$(printf '100644 blob %s\tacces.json\n' "$B" | git mktree)
+          C=$(git commit-tree "$T" -m "Accès")
+          git push -qf origin "$C:refs/heads/acces"
