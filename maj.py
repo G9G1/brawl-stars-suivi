@@ -25,6 +25,16 @@ def lire(cle, chemin):
         time.sleep(5 * (essai + 1))
     return None
 
+def heure(s): return datetime.strptime(s, "%Y%m%dT%H%M%S.%fZ").replace(tzinfo=timezone.utc).timestamp()
+
+def deja_vues(rotation, t):
+    """[[mode, carte, dernière heure en jeu]] des cartes vues en rotation depuis 60 jours."""
+    try:
+        with open(SORTIE, encoding="utf-8") as f: v = {(m, c): h for m, c, h in json.load(f).get("vues", [])}
+    except (OSError, ValueError): v = {}
+    v.update({(m, c): t for m, c, _ in rotation})
+    return [[m, c, h] for (m, c), h in v.items() if t - h < 60 * 86400]
+
 def historique(total, t):
     """Points [heure, trophées] : un nouveau point quand le total change, 1 500 au plus."""
     try:
@@ -70,10 +80,13 @@ def main():
                 [g["id"] - 62000000 for g in b.get("gears", [])], len(b.get("hyperCharges", []))] for b in j["brawlers"]}}
     # Cartes en cours : facultatif, la page marche sans.
     try:
-        rot = [[e["event"]["mode"], e["event"]["map"], e["endTime"]] for e in lire(cle, "/events/rotation") or [] if e["event"].get("map")]
+        # Les créneaux de quelques heures (événements spéciaux) n'apparaissent pas dans le menu du jeu.
+        rot = [[e["event"]["mode"], e["event"]["map"], e["endTime"]] for e in lire(cle, "/events/rotation") or []
+               if e["event"].get("map") and heure(e["endTime"]) - heure(e["startTime"]) >= 12 * 3600]
         if rot: neuf["rotation"] = rot
-    except (SystemExit, KeyError, TypeError) as x: print("Cartes en cours indisponibles :", x)
+    except (SystemExit, KeyError, TypeError, ValueError) as x: print("Cartes en cours indisponibles :", x)
     now = datetime.now(timezone.utc)
+    neuf["vues"] = deja_vues(neuf.get("rotation", []), int(now.timestamp()))
     neuf["histo"] = historique(j["trophies"], int(now.timestamp()))
     neuf["neufs"] = nouveaux(neuf["brawlers"], int(now.timestamp()))
     os.makedirs("data", exist_ok=True)
