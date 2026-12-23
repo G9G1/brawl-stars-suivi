@@ -4,7 +4,7 @@ import json, math, os, re
 SORTIE, CLASS = "data/plan.json", "data/classement.json"
 MODES = {"knockout": "Hors-jeu", "bounty": "Prime", "brawlball": "Brawlball", "gemgrab": "Razzia de gemmes", "heist": "Braquage",
          "hotzone": "Zone réservée", "soloshowdown": "Survivant solo", "duoshowdown": "Survivant duo", "trioshowdown": "Survivant trio"}
-BUTS = [500, 750, 1000, 1250, 1500, 1750, 2000, 2500, 3000]
+BUTS = [1000, 1250, 1500, 1750, 2000, 2500, 3000]
 DEPART = {"actif": ["RUBY", 290, 1000, 1797943417], "faits": [], "pause": {}}
 SUITE, JOURS = 9, 60
 
@@ -29,7 +29,10 @@ def forces(modes):
                 M.setdefault(b, {}); M[b][m] = M[b].get(m, 0) + v
     return F, M
 
-def but(b): return next((x for x in BUTS if x > max(b[1], b[2]) + 30), None)
+def but(b):
+    """Toujours 1 000 d'abord ; au-delà, le palier suivant."""
+    h = max(b[1], b[2])
+    return 1000 if h < 1000 else next((x for x in BUTS if x > h + 30), None)
 
 def calcul(brawlers, jouees, modes, t):
     F, M = forces(modes); rang = {b: i + 1 for i, b in enumerate(sorted(F, key=F.get, reverse=True))}
@@ -65,21 +68,25 @@ def actualiser(brawlers, jouees, t):
     except (OSError, ValueError): E = json.loads(json.dumps(DEPART))
     with open(CLASS, encoding="utf-8") as f: modes = json.load(f)["modes"]
     if not modes: raise ValueError("classement vide")
-    L = calcul(brawlers, jouees, modes, t); E["pause"] = {k: h for k, h in E["pause"].items() if h > t}
+    L = calcul(brawlers, jouees, modes, t); E["pause"] = {}
+    if E["actif"]: E["actif"][2] = max(1000, E["actif"][2])
     # Objectif au-delà de 1 000 : seulement quand il ne reste rien d'autre à monter.
-    ordre = lambda sauf: [n for n in sorted(L, key=lambda n: (L[n][1][2] > 1000, -L[n][0])) if n not in E["pause"] and n not in sauf]
+    ordre = lambda sauf: [n for n in sorted(L, key=lambda n: (L[n][1][2] > 1000, -L[n][0])) if n not in sauf]
     for _ in range(5):
         a = E["actif"]
         if a and a[0] in brawlers:
+            # Un brawler commencé reste l'étape en cours jusqu'à son objectif, même après des défaites.
             if max(brawlers[a[0]][1], brawlers[a[0]][2]) >= a[2]: E["faits"].append([a[0], a[1], a[2], t]); a = None
-            else:
-                der = [p for p in jouees if p[6] == a[0] and p[0] >= a[3]][-10:]; v, n = bilan(der)
-                if n >= 10 and v <= 3: E["pause"][a[0]] = t + 3 * 86400; a = None
         else: a = None
         if a: break
         o = ordre([]); E["actif"] = [o[0], brawlers[o[0]][1], L[o[0]][1][2], t] if o else None
         if not o: break
-    a = E["actif"]
+    # Une seule étape finie par brawler : anciens objectifs 500 et 750 regroupés en 1 000.
+    F = {}
+    for n, d, b, h in E["faits"]:
+        b = max(1000, b)
+        if n in brawlers and max(brawlers[n][1], brawlers[n][2]) >= b: F[n] = [n, F.pop(n)[1] if n in F else d, b, h]
+    E["faits"] = list(F.values()); a = E["actif"]
     with open(SORTIE, "w", encoding="utf-8") as f: json.dump(E, f, ensure_ascii=False)
     ligne = lambda n: L[n][1]
     act = None
