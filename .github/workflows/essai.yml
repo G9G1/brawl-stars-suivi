@@ -1,0 +1,23 @@
+name: Essai
+on:
+  push:
+    paths: [.github/workflows/essai.yml]
+permissions:
+  contents: read
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - env:
+          BRAWL_API_KEY: ${{ secrets.BRAWL_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, json, re, maj, classement
+          for e in maj.lire(os.environ["BRAWL_API_KEY"].strip(), "/events/rotation"):
+              print("ROT", e["startTime"], e["endTime"], e.get("slotId"), json.dumps(e["event"]))
+          h = classement.telecharger(); r = classement.analyser(h)
+          print("GEM", [c[0] for c in r["gemgrab"]]); print("NB", sum(map(len, r.values())), "ravenous" in h.lower())
+          print("IDS", sorted(set(re.findall(r'<details id="map-([^"]+)"', h))).__len__())
+          PY
