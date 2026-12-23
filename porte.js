@@ -160,7 +160,7 @@ function cases(fini){const i=$('#po-code'),L=[...O.querySelectorAll('.po-6 i')];
 function attente(){const e=lit('porte-essais')||{n:0,t:0},r=e.n>=5?Math.ceil((e.t+3e4-Date.now())/1e3):0;return r>0?r:0}
 const rate=()=>{const e=lit('porte-essais')||{n:0};met('porte-essais',{n:e.n+1,t:Date.now()})};
 function connexion(mfa){mfa=mfa===true;
-  const f=ecran('id',`${mfa?'<h1>C’est bien toi&nbsp;?</h1><p>Retape ton mot de passe, puis un code, pour afficher ta clé MFA.</p>':'<h1>Qui va là&nbsp;?</h1><p>Connecte-toi pour ouvrir ta route des trophées.</p>'}
+  const f=ecran('id',`${mfa?'<h1>C’est bien toi&nbsp;?</h1><p>Retape ton mot de passe, puis un code, pour afficher ta clé MFA.</p>':'<h1>Qui va là&nbsp;?</h1><p>Connecte-toi pour ouvrir ta page.</p>'}
 <label>Identifiant<input id="po-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
 <label>Mot de passe<input id="po-m" name="password" type="password" autocomplete="current-password" required></label>
 <div class="po-a"><button class="po-o">Continuer</button>${mfa?'<button type="button" class="po-l">Annuler</button>':''}</div>`);
@@ -173,7 +173,7 @@ function connexion(mfa){mfa=mfa===true;
     if(!d){rate();$('#po-m').value='';$('#po-m').focus();return non('Identifiant ou mot de passe incorrect.')}
     second(d,u,m,mfa)}}
 function second(d,u,m,mfa){
-  ecran('code',`<h1>Plus que 6&nbsp;chiffres</h1><p>Ouvre ton appli d’authentification et tape le code «&nbsp;Route des trophées&nbsp;». Chaque chiffre retire un verrou.</p>${CASES}<div class="po-a"><button type="button" class="po-l">Revenir au mot de passe</button></div>`);
+  ecran('code',`<h1>Plus que 6&nbsp;chiffres</h1><p>Ouvre ton appli d’authentification et tape le code de cette page. Chaque chiffre retire un verrou.</p>${CASES}<div class="po-a"><button type="button" class="po-l">Revenir au mot de passe</button></div>`);
   $('.po-l').onclick=()=>connexion(mfa);compte();
   cases(async c=>{const a=attente();if(a)return non(`Trop d’essais. Réessaie dans ${a} secondes.`);
     await dodo(calme.matches?0:350);
@@ -197,7 +197,7 @@ function creation(){
     if(m!==$('#po-m2').value)return non('Les deux mots de passe sont différents.');appli(u,m)}}
 const FICHE=s=>`<p class="po-mob"><a class="po-o">Ajouter à mon appli</a></p><div class="po-qr"><span class="po-qi"></span><div>Ou recopie cette clé&nbsp;:<br><code>${s.match(/.{4}/g).join(' ')}</code><br><button type="button" class="po-l" id="po-cp">Copier la clé</button></div></div>`;
 async function fiche(u,s){
-  const url=`otpauth://totp/${encodeURIComponent('Route des trophées')}:${encodeURIComponent(u)}?secret=${s}&issuer=${encodeURIComponent('Route des trophées')}&algorithm=SHA1&digits=6&period=30`;
+  const url=`otpauth://totp/${encodeURIComponent('Le Push')}:${encodeURIComponent(u)}?secret=${s}&issuer=${encodeURIComponent('Le Push')}&algorithm=SHA1&digits=6&period=30`;
   $('.po-mob a').href=url;
   $('#po-cp').onclick=async v=>{try{await navigator.clipboard.writeText(s);v.target.textContent='Clé copiée'}catch(_){v.target.textContent='Sélectionne-la à la main'}};
   if(!window.qrcode)await new Promise(r=>{const x=document.createElement('script');x.src='qr.js';x.onload=x.onerror=r;document.head.append(x)});
