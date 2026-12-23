@@ -64,7 +64,8 @@ async function cherche(){
 }
 /* ---------- session de l'appareil ---------- */
 const passe=()=>{for(const s of[localStorage,sessionStorage]){const p=lit('porte-ok',s);if(p&&coffre&&p.id===coffre.sel&&p.fin>Date.now()&&p.fin<=Date.now()+DUREE&&(coffre.v===1||p.k))return p}return null};
-const donne=async k=>{await prendK(k);met('porte-ok',{id:coffre.sel,fin:Date.now()+DUREE,...k&&{k}})};
+let moi='',neuveCle=null;
+const donne=async k=>{await prendK(k);if(neuveCle){await rangeCle(neuveCle);neuveCle=null}met('porte-ok',{id:coffre.sel,fin:Date.now()+DUREE,...moi&&{u:moi},...k&&{k}})};
 const sort=()=>{met('porte-ok',null);met('porte-ok',null,sessionStorage);H.classList.add('po-f');location.reload()};
 
 /* ---------- habillage ---------- */
@@ -113,7 +114,9 @@ html.po-f body>:not(.coffrage):not(#ciel){visibility:hidden!important}
 .po-ex .po-r{transition:transform .75s cubic-bezier(.5,0,.2,1)}
 .po-ex .po-p{animation:po-p .95s .62s cubic-bezier(.5,0,.25,1) forwards}@keyframes po-p{to{transform:rotateY(-112deg)}}
 .po-ex.po-t{animation:po-e .75s 1.28s cubic-bezier(.6,0,.9,.6) forwards}@keyframes po-e{70%{opacity:1}to{transform:scale(7);opacity:0}}
-#po-dx{margin-bottom:70px}#po-dx:hover svg{transform:scale(1.12)}@media (min-width:1280px){#po-dx{margin-bottom:78px}}
+#po-dx,#po-rg{margin-bottom:70px}#po-rg.po-h{margin-bottom:128px}#po-dx:hover svg{transform:scale(1.12)}@media (min-width:761px){#po-rg.po-h{margin-bottom:140px}}@media (min-width:1280px){#po-dx,#po-rg{margin-bottom:78px}#po-rg.po-h{margin-bottom:156px}}@media (max-width:760px){#po-dx{display:none}#po-rg,#po-rg.po-h{margin-bottom:64px}}
+.pm-c h3{font-size:21px;margin:26px 0 10px}.pm-c h3:first-child{margin-top:4px}.pm-c p{max-width:62ch}.pm-c p.m{font-size:15px}.pm-c a{color:inherit}.pm-l{display:grid;gap:9px;margin-top:12px}.pm-l button{display:block;width:100%;text-align:left;border:0;border-radius:12px;background:var(--trait);color:#fff;padding:13px 18px 14px;min-height:44px;font:inherit}.pm-l b{display:block;font:400 19px/1.2 Titre,Impact,sans-serif}.pm-l span{display:block;color:var(--m);font-size:15px;margin-top:3px}.pm-l button:hover{background:var(--pan2)}
+.coffrage p.po-pt{font-size:15px;margin:-2px 0 16px}.coffrage .po-pt a{color:#fff}
 @media (max-width:820px),(max-aspect-ratio:1/1){.coffrage{--px:50%;--d:min(62vw,31vh,360px);--py:calc(var(--d)*.5 + 26px + env(safe-area-inset-top))}
 .po-z{align-items:start;justify-items:center;padding:calc(var(--d) + 50px + env(safe-area-inset-top)) 20px 28px}.po-f1{width:min(420px,100%)}.coffrage h1,.po-f1.pt h1{font-size:clamp(34px,10vw,52px);margin-bottom:12px}
 .po-6{gap:6px}.po-6 i{height:62px;font-size:30px}.po-ls .po-v{opacity:.98}}
@@ -159,12 +162,13 @@ function cases(fini){const i=$('#po-code'),L=[...O.querySelectorAll('.po-6 i')];
 /* ---------- connexion ---------- */
 function attente(){const e=lit('porte-essais')||{n:0,t:0},r=e.n>=5?Math.ceil((e.t+3e4-Date.now())/1e3):0;return r>0?r:0}
 const rate=()=>{const e=lit('porte-essais')||{n:0};met('porte-essais',{n:e.n+1,t:Date.now()})};
-function connexion(mfa){mfa=mfa===true;
-  const f=ecran('id',`${mfa?'<h1>C’est bien toi&nbsp;?</h1><p>Retape ton mot de passe, puis un code, pour afficher ta clé MFA.</p>':'<h1>Qui va là&nbsp;?</h1><p>Connecte-toi pour ouvrir ta page.</p>'}
+const BUT={mfa:'afficher ta clé MFA',mdp:'changer ton mot de passe',app:'changer d’appli MFA'};
+function connexion(mfa){mfa=BUT[mfa]?mfa:'';
+  const f=ecran('id',`${mfa?'<h1>C’est bien toi&nbsp;?</h1><p>Retape ton mot de passe, puis un code, pour '+BUT[mfa]+'.</p>':'<h1>Qui va là&nbsp;?</h1><p>Connecte-toi pour ouvrir ta page.</p>'}
 <label>Identifiant<input id="po-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
 <label>Mot de passe<input id="po-m" name="password" type="password" autocomplete="current-password" required></label>
-<div class="po-a"><button class="po-o">Continuer</button>${mfa?'<button type="button" class="po-l">Annuler</button>':''}</div>`);
-  if(mfa)$('.po-l').onclick=()=>retire();
+<div class="po-a"><button class="po-o">Continuer</button><button type="button" class="po-l">${mfa?'Annuler':'Mot de passe oublié ?'}</button></div>`);
+  $('.po-l').onclick=()=>mfa?retire():oubli();
   $('#po-u').focus();f.oninput=()=>roue(24);
   f.onsubmit=async v=>{v.preventDefault();const u=$('#po-u').value,m=$('#po-m').value,b=$('.po-o');
     if(!u.trim()||!m)return non('Remplis ton identifiant et ton mot de passe.');
@@ -177,24 +181,39 @@ function second(d,u,m,mfa){
   $('.po-l').onclick=()=>connexion(mfa);compte();
   cases(async c=>{const a=attente();if(a)return non(`Trop d’essais. Réessaie dans ${a} secondes.`);
     await dodo(calme.matches?0:350);
-    if(await bonCode(d.s,c)){met('porte-essais',null);clearInterval(horloge);if(mfa)return montre(d);
+    if(await bonCode(d.s,c)){met('porte-essais',null);clearInterval(horloge);moi=d.u;if(mfa==='mfa')return montre(d);if(mfa==='mdp')return creation(d);if(mfa==='app')return appli(u,m,()=>retire());
       if(coffre.v===1&&cleG()){dit('Code bon. Je renforce ton accès, une seule fois. Garde la page ouverte.');const n=await ferme(u,m,d.s);if(!await enregistre(n)){await donne(await cleDonnees({p:n.p},coffre));return entre()}}
       await donne(coffre.v===2?await cleDonnees(d,coffre):null);await entre()}
     else{rate();await non('Ce code n’est pas bon. Prends celui affiché en ce moment.')}})}
 
 /* ---------- création de l'accès ---------- */
-function creation(){
-  const change=!!coffre;
-  const f=ecran('neuf',`<h1>${change?'Change ton accès':'Crée ton accès'}</h1><p>C’est lui qui chiffre tes données : prends une phrase de 4 ou 5 mots au hasard, que tu n’utilises nulle part ailleurs. Il ne quitte pas cet appareil.</p>
+/* sans la clé GitHub, impossible d'enregistrer un accès : elle prouve que c'est bien le propriétaire */
+function demandeCle(titre,texte,suite,retour){
+  const f=ecran('id',`<h1>${titre}</h1><p>${texte}</p><label>Clé GitHub<input id="po-g" type="password" autocomplete="off" spellcheck="false"></label>
+<p class="po-pt">Tu ne l’as plus ? <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crée-en une ici</a> : seulement le projet brawl-stars-suivi, permission Actions en Read and write.</p>
+<div class="po-a"><button class="po-o">Continuer</button><button type="button" class="po-l">Annuler</button></div>`);
+  f.classList.add('pt');$('#po-g').focus();f.oninput=()=>roue(24);$('.po-l').onclick=retour;
+  f.onsubmit=async v=>{v.preventDefault();const k=$('#po-g').value.trim(),b=$('.po-o');if(!k)return non('Colle ta clé GitHub.');b.disabled=true;dit('');tourne(true);let q=0;
+    try{q=(await fetch(ECRIRE.replace('/dispatches',''),{headers:{Authorization:'Bearer '+k,Accept:'application/vnd.github+json'},cache:'no-store'})).status}catch(_){}
+    b.disabled=false;if(q!==200)return non(q===401?'GitHub ne reconnaît pas cette clé. Recopie-la en entier.':q?'Cette clé n’a pas accès au projet.':'GitHub ne répond pas. Réessaie dans une minute.');
+    cleGH=neuveCle=k;suite()}}
+function oubli(){demandeCle('Mot de passe oublié','Personne ne peut retrouver ton mot de passe, mais tu peux recréer ton accès. Colle ta clé GitHub pour prouver que c’est toi. Tes trophées et tes parties sont gardés.',()=>creation(),()=>{cleGH=neuveCle=null;connexion()})}
+/* d : accès déjà ouvert, on ne change que l'identifiant et le mot de passe */
+function creation(d){
+  d=d&&d.s?d:null;const change=!!coffre;
+  const f=ecran('neuf',`<h1>${d?'Nouveau mot de passe':change?'Recrée ton accès':'Crée ton accès'}</h1><p>C’est lui qui chiffre tes données : prends une phrase de 4 ou 5 mots au hasard, que tu n’utilises nulle part ailleurs. Il ne quitte pas cet appareil.${d?' Ton code MFA reste le même.':''}</p>
 <label>Identifiant<input id="po-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40"></label>
 <label>Mot de passe, ${MIN} caractères au moins<input id="po-m" name="password" type="password" autocomplete="new-password"></label>
 <label>Encore une fois<input id="po-m2" name="password2" type="password" autocomplete="new-password"></label>
 <div class="po-a"><button class="po-o">Continuer</button><button type="button" class="po-l">${change?'Annuler':'Plus tard'}</button></div>`);
-  $('#po-u').focus();f.oninput=()=>roue(24);$('.po-l').onclick=()=>{retire();ouvre();pied()};
-  f.onsubmit=v=>{v.preventDefault();const u=$('#po-u').value.trim(),m=$('#po-m').value;
+  $('#po-u').focus();f.oninput=()=>roue(24);if(d)$('#po-u').value=d.u;$('.po-l').onclick=()=>{if(coffre&&!passe()){cleGH=neuveCle=null;return connexion()}retire();ouvre();pied()};
+  f.onsubmit=async v=>{v.preventDefault();const u=$('#po-u').value.trim(),m=$('#po-m').value;
     if(!u)return non('Choisis un identifiant.');if(m.length<MIN)return non(`Il faut au moins ${MIN} caractères.`);if(new Set(m).size<7)return non('Ce mot de passe est trop simple.');
     if(m.toLowerCase().includes(u.toLowerCase())&&u.length>3)return non('Ne mets pas ton identifiant dans le mot de passe.');
-    if(m!==$('#po-m2').value)return non('Les deux mots de passe sont différents.');appli(u,m)}}
+    if(m!==$('#po-m2').value)return non('Les deux mots de passe sont différents.');
+    if(!d)return appli(u,m);
+    const b=$('.po-o');b.disabled=true;dit('J’enregistre ton nouveau mot de passe, garde la page ouverte.');tourne(true);
+    const n=await ferme(u,m,d.s),err=await enregistre(n);if(err){b.disabled=false;return non(err)}moi=u;await donne(await cleDonnees({p:n.p},coffre));await entre()}}
 const FICHE=s=>`<p class="po-mob"><a class="po-o">Ajouter à mon appli</a></p><div class="po-qr"><span class="po-qi"></span><div>Ou recopie cette clé&nbsp;:<br><code>${s.match(/.{4}/g).join(' ')}</code><br><button type="button" class="po-l" id="po-cp">Copier la clé</button></div></div>`;
 async function fiche(u,s){
   const url=`otpauth://totp/${encodeURIComponent('Le Push')}:${encodeURIComponent(u)}?secret=${s}&issuer=${encodeURIComponent('Le Push')}&algorithm=SHA1&digits=6&period=30`;
@@ -206,30 +225,44 @@ async function fiche(u,s){
 function montre(d){
   const f=ecran('cle',`<h1>Ta clé MFA</h1><p>Colle-la dans ton gestionnaire de mots de passe, au champ «&nbsp;code à usage unique&nbsp;» ou «&nbsp;TOTP&nbsp;». Il donnera les mêmes codes que ton téléphone, qui continue de marcher.</p>${FICHE(d.s)}<div class="po-a"><button class="po-o">Terminé</button></div>`);
   f.classList.add('pt');verrous(6);fiche(d.u,d.s);const t=setTimeout(()=>f.isConnected&&retire(),12e4);f.onsubmit=v=>{v.preventDefault();clearTimeout(t);retire()}}
-async function appli(u,m){
+async function appli(u,m,retour){
   const s=nouveauSecret();
   ecran('qr',`<h1>Relie ton téléphone</h1><p>Scanne ce code avec Mots de passe d’Apple, Google Authenticator ou Microsoft Authenticator, puis tape les 6 chiffres.</p>
 ${FICHE(s)}${CASES}<div class="po-a"><button type="button" class="po-l" id="po-re">Revenir</button></div>`);
-  $('#po-re').onclick=creation;await fiche(u,s);
+  $('#po-re').onclick=()=>retour?retour():creation();await fiche(u,s);
   compte();
   cases(async c=>{if(!await bonCode(s,c))return non('Ce code n’est pas bon. Prends celui affiché en ce moment.');
     clearInterval(horloge);dit('Code bon. J’enregistre ton accès, garde la page ouverte.');
-    const n=await ferme(u,m,s),err=await enregistre(n);if(err)return non(err);await donne(await cleDonnees({p:n.p},coffre));await entre()})}
+    const n=await ferme(u,m,s),err=await enregistre(n);if(err)return non(err);moi=u;await donne(await cleDonnees({p:n.p},coffre));await entre()})}
 async function enregistre(C){
-  const cle=cleG();if(!cle)return'Il manque ta clé GitHub sur cet appareil. Ajoute-la dans « Réglage du bouton actualiser ».';
-  let q;try{q=await fetch(ECRIRE,{method:'POST',headers:{Authorization:'Bearer '+cle,Accept:'application/vnd.github+json'},body:JSON.stringify({ref:'main',inputs:{coffre:JSON.stringify(C)}})})}catch(_){return'GitHub ne répond pas. Vérifie ta connexion et retape un code.'}
-  if(!q.ok)return[401,403,404].includes(q.status)?'GitHub refuse ta clé. Remplace-la dans « Réglage du bouton actualiser ».':`GitHub a répondu ${q.status}. Retape un code dans un instant.`;
+  const cle=cleG();if(!cle)return'Il manque ta clé GitHub sur cet appareil. Ajoute-la dans Paramètres, Bouton actualiser.';
+  let q;try{q=await fetch(ECRIRE,{method:'POST',headers:{Authorization:'Bearer '+cle,Accept:'application/vnd.github+json'},body:JSON.stringify({ref:'main',inputs:{coffre:JSON.stringify(C)}})})}catch(_){return'GitHub ne répond pas. Vérifie ta connexion et réessaie.'}
+  if(!q.ok)return[401,403,404].includes(q.status)?'GitHub refuse ta clé. Remplace-la dans Paramètres, Bouton actualiser.':`GitHub a répondu ${q.status}. Réessaie dans un instant.`;
   for(const fin=Date.now()+12e4;Date.now()<fin;){await dodo(3000);const r=await cherche();if(r&&r.sel===C.sel){coffre=r;met('porte-coffre',r);met('porte-abs',null);return''}}
-  return'GitHub n’a pas confirmé l’enregistrement. Retape un code pour réessayer.'}
+  return'GitHub n’a pas confirmé l’enregistrement. Réessaie.'}
 
-/* ---------- bas de page ---------- */
+/* ---------- boutons ronds et paramètres ---------- */
 function pied(){let b=document.getElementById('po-dx');
   if(coffre&&!b){b=document.createElement('button');b.id='po-dx';b.className='raf';b.title='Me déconnecter';b.setAttribute('aria-label','Me déconnecter');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>';b.onclick=sort;document.body.append(b)}
   else if(!coffre&&b)b.remove();
-  const p=document.getElementById('po-pied');if(!p)return;
-  p.innerHTML=coffre?'<button class="lk" data-po="sort">Me déconnecter</button> <button class="lk" data-po="mfa">Afficher ma clé MFA</button> <button class="lk" data-po="neuf">Changer mon accès</button>':'<button class="lk" data-po="neuf">Protéger la page par un mot de passe</button>';
-  p.onclick=v=>{const a=v.target.dataset.po;if(a==='sort')sort();if(a==='mfa')connexion(true)
-    if(a==='neuf'){if(!cleG()&&window.reglage)return window.reglage('Il faut d’abord ta clé GitHub sur cet appareil.');creation()}}}
+  let g=document.getElementById('po-rg');
+  if(!g){g=document.createElement('button');g.id='po-rg';g.className='raf';g.title='Paramètres';g.setAttribute('aria-label','Paramètres');g.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="'+ROUAGE+'"/></svg>';g.onclick=parametres;document.body.append(g)}
+  g.classList.toggle('po-h',!!coffre)}
+/* roue à 8 dents */
+const ROUAGE=(()=>{let d='';for(let i=0;i<8;i++){const a=i*Math.PI/4;for(const[r,o]of[[7.6,-.27],[10.8,-.17],[10.8,.17],[7.6,.27]])d+=(d?'L':'M')+(12+r*Math.cos(a+o)).toFixed(2)+' '+(12+r*Math.sin(a+o)).toFixed(2)}return d+'ZM12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z'})();
+/* une action sur l'accès s'enregistre avec la clé GitHub : on la demande si cet appareil ne l'a pas */
+const avecCle=f=>cleG()?f():demandeCle('Ta clé GitHub','Il la faut pour enregistrer un changement, et elle n’est pas sur cet appareil. Colle-la ici, elle sera gardée chiffrée.',f,()=>{cleGH=neuveCle=null;retire()});
+function parametres(){
+  const D=document.getElementById('dv'),p=passe(),x=document.createElement('i');x.textContent=p&&p.u||'';const mn=p?Math.max(1,Math.round((p.fin-Date.now())/6e4)):0;
+  const L=(a,t,s)=>`<button data-pm="${a}"><b>${t}</b><span>${s}</span></button>`;
+  D.innerHTML=`<div class="dt"><h2 id="dvt">Paramètres</h2><button id="fv">Fermer</button></div><div class="dc pm-c"><h3>Mon compte</h3>${coffre?`<p>${x.textContent?`Connecté en tant que <b>${x.innerHTML}</b>. `:''}Déconnexion automatique dans ${mn<60?mn+' min':Math.floor(mn/60)+' h '+String(mn%60).padStart(2,'0')}.</p>
+<div class="pm-l">${L('mdp','Changer mon mot de passe','Et ton identifiant si tu veux. Ton code MFA reste le même.')}${L('mfa','Afficher ma clé MFA','Pour l’ajouter sur un autre appareil.')}${L('app','Changer d’appli MFA','Crée une nouvelle clé. Les anciens codes ne marchent plus.')}${L('sort','Me déconnecter','Sur cet appareil.')}</div>`:`<p>La page est ouverte à tout le monde.</p><div class="pm-l">${L('neuf','Protéger la page','Avec un mot de passe et un code MFA.')}</div>`}
+<h3>Actualisation</h3><div class="pm-l">${L('act','Bouton actualiser',cleG()?'Mise à jour directe activée sur cet appareil.':'Pas encore activé sur cet appareil. Il faut ta clé GitHub.')}</div>
+<h3>À propos</h3><p class="m">Les conseils de jeu sont écrits par Claude, à partir de la portée, de la vie et des pouvoirs de chaque brawler : ce sont des repères pour débuter, pas ceux d’un pro.</p><p class="m">Page de fan, non officielle et non approuvée par Supercell. This material is unofficial and is not endorsed by Supercell. For more information see Supercell’s Fan Content Policy: <a href="https://www.supercell.com/fan-content-policy" target="_blank" rel="noopener">www.supercell.com/fan-content-policy</a>.</p></div>`;
+  D.querySelector('#fv').onclick=()=>D.close();
+  D.querySelector('.pm-c').onclick=v=>{const b=v.target.closest('[data-pm]');if(!b)return;const a=b.dataset.pm;if(a==='act')return window.reglage();D.close();
+    if(a==='sort')sort();if(a==='mfa')connexion('mfa');if(a==='mdp'||a==='app')avecCle(()=>{const n=neuveCle;connexion(a);neuveCle=n});if(a==='neuf')avecCle(()=>creation())};
+  if(!D.open)D.showModal()}
 
 /* au bout de 8 heures, la porte se referme, même si la page est restée ouverte */
 const garde=()=>{if(coffre&&!O&&!passe())sort()};setInterval(garde,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)garde()});
