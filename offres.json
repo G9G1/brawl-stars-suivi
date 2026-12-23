@@ -1,55 +1,16 @@
 {
  "verifie": "2026-12-24",
- "limitees": [
-  {
-   "fin": "2026-12-24T08:00:00Z",
-   "environ": true,
-   "titre": "500 points dans le calendrier",
-   "texte": "Ouvre la case 21 du calendrier de l’Avent et gagne 3 parties dans ton mode favori. Choisis les 500 points, pas la récompense au hasard."
-  },
-  {
-   "fin": "2026-12-25T08:00:00Z",
-   "titre": "Méga sapin, avec ton club",
-   "texte": "3 tickets par jour. Chaque victoire aide le club à gagner des cadeaux. Gagnes-en au moins une."
-  },
-  {
-   "fin": "2026-12-26T08:00:00Z",
-   "environ": true,
-   "titre": "4 cadeaux dans le calendrier",
-   "texte": "Case 23 : soigne tes alliés de 50 000 points de vie. Prends Poco, Pam ou Byron. Les cadeaux donnent souvent 100 ou 200 pièces."
-  },
-  {
-   "fin": "2027-01-07T08:00:00Z",
-   "environ": true,
-   "titre": "Fin du pass de combat",
-   "texte": "Tout ce que tu n’as pas débloqué dans le pass est perdu. Vise le palier 60 avant."
-  }
- ],
- "uniques": [
-  {
-   "id": "p500",
-   "titre": "500 pièces",
-   "texte": "Ouvre le lien sur ton téléphone, le jeu s’ouvre et te les donne.",
-   "lien": "https://link.brawlstars.com/en/voucher/24321637-3978-4f14-a258-a1a713d17213"
-  },
-  {
-   "id": "p100",
-   "titre": "100 pièces",
-   "texte": "Pareil, une seule fois par compte.",
-   "lien": "https://link.brawlstars.com/en/voucher/6bb96c6a-bb06-4b06-aae8-4de28c39474d"
-  },
+ "store": [
   {
    "id": "g10",
    "titre": "10 gemmes",
-   "texte": "Sur la boutique Supercell, connecté à ton compte. Jusqu’au 7 janvier.",
-   "lien": "https://store.supercell.com/brawlstars",
+   "texte": "Offertes une fois par saison. Connecte-toi avec ton compte Supercell.",
    "fin": "2027-01-07T08:00:00Z"
   },
   {
    "id": "g20",
    "titre": "20 gemmes",
-   "texte": "Ajoute la boutique Supercell à ton écran d’accueil, puis ouvre-la depuis l’icône.",
-   "lien": "https://store.supercell.com/brawlstars"
+   "texte": "Sur ton téléphone, ajoute la boutique à ton écran d’accueil, puis ouvre-la depuis son icône."
   }
  ]
 }
