@@ -66,7 +66,8 @@ def actualiser(brawlers, jouees, t):
     with open(CLASS, encoding="utf-8") as f: modes = json.load(f)["modes"]
     if not modes: raise ValueError("classement vide")
     L = calcul(brawlers, jouees, modes, t); E["pause"] = {k: h for k, h in E["pause"].items() if h > t}
-    ordre = lambda sauf: [n for n in sorted(L, key=lambda n: -L[n][0]) if n not in E["pause"] and n not in sauf]
+    # Objectif au-delà de 1 000 : seulement quand il ne reste rien d'autre à monter.
+    ordre = lambda sauf: [n for n in sorted(L, key=lambda n: (L[n][1][2] > 1000, -L[n][0])) if n not in E["pause"] and n not in sauf]
     for _ in range(5):
         a = E["actif"]
         if a and a[0] in brawlers:
