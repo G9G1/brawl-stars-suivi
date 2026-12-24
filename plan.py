@@ -7,6 +7,8 @@ MODES = {"knockout": "Hors-jeu", "bounty": "Prime", "brawlball": "Brawlball", "g
 BUTS = [1000, 1250, 1500, 1750, 2000, 2500, 3000]
 DEPART = {"actif": ["RUBY", 290, 1000, 1797943417], "faits": [], "pause": {}}
 SUITE, JOURS = 9, 60
+PIECES = [0, 0, 20, 55, 130, 270, 560, 1040, 1840, 3090, 4965, 7765]  # prix total pour atteindre chaque niveau
+ATTENTE = 14 * 86400
 
 def cle(s): return re.sub(r"[^a-z0-9]", "", s.lower())
 
@@ -76,6 +78,40 @@ def calcul(brawlers, jouees, modes, t):
         L[n] = [s, [n, b[1], g, MODES[o[0]], MODES[o[1]], r[0].upper() + r[1:]]]
     return L
 
+def equipe(brawlers, modes, L, D, t):
+    """Les 12 brawlers à avoir niveau 11 pour le classé. D = {nom: [niveau au moment du choix, faible depuis]}.
+    La liste est stable : on n'enlève jamais un brawler déjà monté depuis son choix, ni un niveau 11."""
+    N, total = classees(modes)
+    if not total: return D
+    K = [[b for b, _ in c[4][:10]] for m in list(MODES)[:6] for c in modes.get(m, []) if c[2] == "R"]
+    nb, pret = lambda n: N.get(cle(n), 0), lambda n: brawlers[n][0] >= 11
+    G = {}
+    for n, (nv, depuis) in D.items():
+        if n not in brawlers: continue
+        depuis = 0 if nb(n) >= max(2, total / 12) else depuis or t
+        if depuis and t - depuis > ATTENTE and not pret(n) and brawlers[n][0] <= nv: continue
+        G[n] = [nv, depuis]
+    ordre = lambda n: -L[n][0] if n in L else 0
+    # Un niveau 11 déjà utile ne coûte rien : il entre toujours, à la place du dernier pas encore commencé.
+    for n in sorted((n for n in brawlers if pret(n) and n not in G and nb(n) >= total / 8), key=lambda n: -nb(n)):
+        if len(G) >= 12:
+            libres = [q for q in G if not pret(q) and brawlers[q][0] <= G[q][0]]
+            if not libres: break
+            del G[max(libres, key=ordre)]
+        G[n] = [11, 0]
+    def couvre(E):
+        s = 0
+        for c in K:
+            i = [10 - i for i, b in enumerate(c) if b in E][:3]
+            s += sum(a * p for a, p in zip(i, (1, .6, .35)))
+        return s
+    while len(G) < 12:
+        E = {cle(n) for n in G}; avant = couvre(E)
+        V = [((couvre(E | {cle(n)}) - avant) / (1 + (PIECES[11] - PIECES[min(11, brawlers[n][0])]) / 3500), nb(n), n) for n in brawlers if n not in G]
+        if not V or max(V)[0] <= 0: break
+        n = max(V)[2]; G[n] = [brawlers[n][0], 0]
+    return dict(sorted(G.items(), key=lambda q: (not pret(q[0]), -nb(q[0]) if pret(q[0]) else ordre(q[0]))))
+
 def actualiser(brawlers, jouees, t):
     try:
         with open(SORTIE, encoding="utf-8") as f: E = json.load(f)
@@ -101,9 +137,11 @@ def actualiser(brawlers, jouees, t):
         b = max(1000, b)
         if n in brawlers and max(brawlers[n][1], brawlers[n][2]) >= b: F[n] = [n, F.pop(n)[1] if n in F else d, b, h]
     E["faits"] = list(F.values()); a = E["actif"]
+    try: E["douze"] = equipe(brawlers, modes, L, E.get("douze") or {}, t)
+    except Exception as x: print("Équipe non calculée :", type(x).__name__, x)
     with open(SORTIE, "w", encoding="utf-8") as f: json.dump(E, f, ensure_ascii=False)
     ligne = lambda n: L[n][1]
     act = None
     if a: act = [a[0], a[1], a[2], *(ligne(a[0])[3:] if a[0] in L else ["Brawlball", "Razzia de gemmes", "En cours"])]
     return {"faits": [[n, d, b, "Brawlball", "Hors-jeu", "Étape finie"] for n, d, b, _ in E["faits"][-20:]], "actif": act,
-            "suite": [ligne(n) for n in ordre([a[0]] if a else [])[:max(5, SUITE - len(E["faits"]))]], "pause": list(E["pause"])}
+            "suite": [ligne(n) for n in ordre([a[0]] if a else [])[:max(5, SUITE - len(E["faits"]))]], "pause": list(E["pause"]), "douze": list(E.get("douze") or {})}
