@@ -29,6 +29,16 @@ def forces(modes):
                 M.setdefault(b, {}); M[b][m] = M[b].get(m, 0) + v
     return F, M
 
+def classees(modes):
+    """Pour chaque brawler : sur combien de cartes du classé (3 contre 3) il est dans les 10 meilleurs."""
+    N, total = {}, 0
+    for m in list(MODES)[:6]:
+        for c in modes.get(m, []):
+            if c[2] != "R": continue
+            total += 1
+            for b, _ in c[4][:10]: N[b] = N.get(b, 0) + 1
+    return N, total
+
 def but(b):
     """Toujours 1 000 d'abord ; au-delà, le palier suivant."""
     h = max(b[1], b[2])
@@ -36,6 +46,7 @@ def but(b):
 
 def calcul(brawlers, jouees, modes, t):
     F, M = forces(modes); rang = {b: i + 1 for i, b in enumerate(sorted(F, key=F.get, reverse=True))}
+    N, total = classees(modes)
     recent = [p for p in jouees if t - p[0] < JOURS * 86400 and p[3] not in ("friendly", "training")]
     L = {}
     for n, b in brawlers.items():
@@ -47,18 +58,21 @@ def calcul(brawlers, jouees, modes, t):
         s *= 1.15 if nv >= 11 else 1.07 if nv == 10 else 1 if nv == 9 else .7 if nv == 8 else .5 if nv == 7 else .2
         s *= .8 + (.1 if b[3] else 0) + (.15 if b[4] else 0)
         s *= 1.3 if h < 300 else 1.2 if h < 500 else 1 if h < 750 else .7 if h < 1000 else .3
+        # Utile en classé (au moins une carte sur cinq) : il passe avant les autres, rangé par nombre de cartes.
+        nb = N.get(k, 0); utile = total > 0 and nb >= total / 5
+        if utile: s = 1000 + nb * min(1.2, max(.8, moi)) * (1.1 if nv >= 11 else 1 if nv >= 8 else .95 if nv == 7 else .85 if nv == 6 else .7)
         mm = dict(M.get(k, {}))
         for m in MODES:
             q = [p for p in mes if cle(p[1]) == m]; a, c = bilan(q)
             if c >= 4: mm[m] = (mm.get(m, 0) + 1) * min(1.6, max(.4, a / c / .5))
         o = sorted(mm, key=mm.get, reverse=True) + ["brawlball", "gemgrab"]; o = list(dict.fromkeys(o))[:2]
-        r = []
+        r = [f"utile sur {nb} des {total} cartes du classé"] if utile else []
         if tot >= 8: r.append(f"tu gagnes {round(v / tot * 10)} parties sur 10 avec")
         if rang.get(k, 99) <= 40: r.append(f"{'le' if rang[k] == 1 else str(rang[k]) + 'e'} plus fort en ce moment")
         if h < 350: r.append("peu de trophées, donc montée facile")
         elif nv >= 10: r.append(f"déjà niveau {nv} chez toi")
         if nv < 9: r.append("à monter au niveau 9 pour aller jusqu’au bout")
-        r = ", ".join(r[:3]) or "bon choix avec ce que tu as"
+        r = ", ".join(r[:2 if utile else 3]) or "bon choix avec ce que tu as"
         L[n] = [s, [n, b[1], g, MODES[o[0]], MODES[o[1]], r[0].upper() + r[1:]]]
     return L
 
