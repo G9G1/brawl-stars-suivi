@@ -1,0 +1,16 @@
+name: Mesure des niveaux
+on:
+  push:
+    branches: [main]
+    paths: [niveaux.py]
+permissions:
+  contents: read
+jobs:
+  mesure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - env:
+          BRAWL_API_KEY: ${{ secrets.BRAWL_API_KEY }}
+        run: python3 niveaux.py
