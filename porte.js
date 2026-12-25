@@ -103,6 +103,7 @@ html.po-f body>:not(.coffrage):not(#ciel){visibility:hidden!important}
 .coffrage :focus-visible{outline:4px solid #ffc917;outline-offset:3px}
 .po-6{position:relative;display:grid;grid-template-columns:repeat(3,1fr) 4px repeat(3,1fr);gap:8px;margin:4px 0 0}
 .po-6 i{display:grid;place-items:center;height:74px;border-radius:12px;background:#12063f;border:3px solid #6a49e8;font:400 36px/1 Titre,Impact,sans-serif;transition:border-color .15s,background .15s,color .15s}
+.po-l.po-co{display:block;width:100%;margin:12px 0 0;padding:10px 16px;border-radius:12px;background:#4d2bc4;color:#fff;font-weight:800;text-decoration:none}
 .po-6 i:nth-of-type(4){grid-column:5}
 .po-6 i.v{background:#3df5a0;border-color:#3df5a0;color:#12063f;animation:po-i .28s cubic-bezier(.3,1.8,.5,1)}@keyframes po-i{0%{transform:translateY(-14px) scale(.7)}}
 .po-6 i.ici{border-color:#ffc917}.po-non .po-6 i{background:#ff8b7a;border-color:#ff8b7a;color:#12063f}
@@ -153,10 +154,14 @@ async function entre(){
 /* anneau : temps restant avant que le code change */
 function compte(){const c=$('.po-c');const g=()=>{const s=30-Date.now()/1e3%30;c.style.strokeDashoffset=100-s/30*100;c.classList.toggle('fin',s<6)};g();horloge=setInterval(g,200)}
 /* six cases, un verrou par chiffre */
-const CASES='<div class="po-6"><i></i><i></i><i></i><i></i><i></i><i></i><input id="po-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Code à 6 chiffres"></div>';
+const CASES='<div class="po-6"><i></i><i></i><i></i><i></i><i></i><i></i><input id="po-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" aria-label="Code à 6 chiffres"></div><button type="button" class="po-l po-co" id="po-co">Coller le code</button>';
 function cases(fini){const i=$('#po-code'),L=[...O.querySelectorAll('.po-6 i')];let pris=false,avant=0;
   const peint=()=>{const v=i.value;L.forEach((c,k)=>{c.textContent=v[k]||'';c.classList.toggle('v',k<v.length);c.classList.toggle('ici',k===Math.min(v.length,5)&&document.activeElement===i)});verrous(v.length);if(v.length!==avant)roue((v.length-avant)*30);avant=v.length};
   i.oninput=async()=>{i.value=i.value.replace(/\D/g,'').slice(0,6);if(i.value)dit('');peint();if(i.value.length===6&&!pris){pris=true;i.readOnly=true;tourne(true);await fini(i.value);if(O&&i.isConnected){i.readOnly=false;i.value='';peint();i.focus()}pris=false}};
+  /* coller : « 123 456 », « 123456 » ou un texte qui contient le code */
+  const colle=t=>{if(pris)return;const d=t.replace(/\D/g,''),m=d.length===6?d:(t.match(/(?:^|\D)(\d{3}[\s-]?\d{3})(?!\d)/)||[])[1];if(!m)return non('Je ne trouve pas de code à 6 chiffres dans ce que tu as copié.');i.value=m.replace(/\D/g,'');i.oninput()};
+  document.onpaste=v=>{if(!i.isConnected){document.onpaste=null;return}v.preventDefault();colle(v.clipboardData.getData('text'))};
+  const b=$('#po-co');if(!navigator.clipboard||!navigator.clipboard.readText)b.remove();else b.onclick=async()=>{let t;try{t=await navigator.clipboard.readText()}catch(_){i.focus();return non(matchMedia('(hover:hover)').matches?'Ton navigateur bloque ce bouton. Fais Ctrl + V.':'Ton téléphone n’a pas donné le code. Appuie encore, puis choisis « Coller ».')}colle(t)};
   i.onfocus=i.onblur=peint;i.onclick=()=>i.setSelectionRange(6,6);i.focus();peint()}
 
 /* ---------- connexion ---------- */
