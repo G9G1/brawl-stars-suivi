@@ -46,6 +46,10 @@ def but(b):
     h = max(b[1], b[2])
     return 1000 if h < 1000 else next((x for x in BUTS if x > h + 30), None)
 
+def pret(b):
+    """Niveau 9, un gadget et un pouvoir star : rien à acheter pour aller à 1 000."""
+    return b[0] >= 9 and bool(b[3]) and bool(b[4])
+
 def calcul(brawlers, jouees, modes, t):
     F, M = forces(modes); rang = {b: i + 1 for i, b in enumerate(sorted(F, key=F.get, reverse=True))}
     N, total = classees(modes)
@@ -74,6 +78,7 @@ def calcul(brawlers, jouees, modes, t):
         if h < 350: r.append("peu de trophées, donc montée facile")
         elif nv >= 10: r.append(f"déjà niveau {nv} chez toi")
         if nv < 9: r.append("à monter au niveau 9 pour aller jusqu’au bout")
+        if pret(b) and h < 1000: r = ["rien à acheter, il est prêt"] + r
         r = ", ".join(r[:2 if utile else 3]) or "bon choix avec ce que tu as"
         L[n] = [s, [n, b[1], g, MODES[o[0]], MODES[o[1]], r[0].upper() + r[1:]]]
     return L
@@ -121,7 +126,8 @@ def actualiser(brawlers, jouees, t):
     L = calcul(brawlers, jouees, modes, t); E["pause"] = {}
     if E["actif"]: E["actif"][2] = max(1000, E["actif"][2])
     # Objectif au-delà de 1 000 : seulement quand il ne reste rien d'autre à monter.
-    ordre = lambda sauf: [n for n in sorted(L, key=lambda n: (L[n][1][2] > 1000, -L[n][0])) if n not in sauf]
+    # Avant : d'abord ceux qui ne coûtent rien, puis les autres ; dans chaque groupe, les plus utiles en classé devant.
+    ordre = lambda sauf: [n for n in sorted(L, key=lambda n: (L[n][1][2] > 1000, not pret(brawlers[n]), -L[n][0])) if n not in sauf]
     for _ in range(5):
         a = E["actif"]
         if a and a[0] in brawlers:
