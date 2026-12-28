@@ -3,7 +3,8 @@ import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 import classement, parties, plan
 
-TAG = "#22RLJU8P0"
+TAG = "#Q29JRQRRL"
+PREMIER = "#22RLJU8P0"  # compte suivi jusqu'au 28 décembre 2026, avant que le tag soit noté dans le profil
 BASE = os.environ.get("BS_BASE", "https://bsproxy.royaleapi.dev/v1")
 SORTIE = "data/profil.json"
 
@@ -26,6 +27,21 @@ def lire(cle, chemin):
     return None
 
 def heure(s): return datetime.strptime(s, "%Y%m%dT%H%M%S.%fZ").replace(tzinfo=timezone.utc).timestamp()
+
+def change_compte():
+    """Si TAG a changé, met de côté les données de l'ancien compte et reprend celles du nouveau s'il a déjà été suivi."""
+    try:
+        with open(SORTIE, encoding="utf-8") as f: v = json.load(f)
+    except (OSError, ValueError): return
+    avant = v.get("compte", PREMIER)
+    if avant == TAG: return
+    for n in ("profil.json", "parties.json", "plan.json"):
+        ici, garde, reprise = "data/" + n, f"data/{avant[1:]}-{n}", f"data/{TAG[1:]}-{n}"
+        if os.path.exists(ici): os.replace(ici, garde)
+        if os.path.exists(reprise): os.replace(reprise, ici)
+    if not os.path.exists(SORTIE):  # les cartes déjà vues en jeu servent à tous les comptes
+        with open(SORTIE, "w", encoding="utf-8") as f: json.dump({"vues": v.get("vues", [])}, f, ensure_ascii=False)
+    print("Compte changé.")
 
 def deja_vues(rotation, t):
     """[[mode, carte, dernière heure en jeu]] des cartes vues en rotation depuis 60 jours."""
@@ -74,7 +90,8 @@ def main():
     j = lire(cle, f"/players/{urllib.parse.quote(TAG)}")
     if not j or not j.get("brawlers"):
         print("Serveur indisponible, prochain essai au passage suivant."); return
-    neuf = {"total": j["trophies"], "record": j.get("highestTrophies", j["trophies"]),
+    change_compte()
+    neuf = {"compte": TAG, "total": j["trophies"], "record": j.get("highestTrophies", j["trophies"]),
             "brawlers": {b["name"]: [b["power"], b["trophies"], b.get("highestTrophies", b["trophies"]),
                 [g["id"] for g in b.get("gadgets", [])], [g["id"] for g in b.get("starPowers", [])],
                 [g["id"] - 62000000 for g in b.get("gears", [])], len(b.get("hyperCharges", []))] for b in j["brawlers"]}}

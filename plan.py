@@ -5,7 +5,7 @@ SORTIE, CLASS = "data/plan.json", "data/classement.json"
 MODES = {"knockout": "Hors-jeu", "bounty": "Prime", "brawlball": "Brawlball", "gemgrab": "Razzia de gemmes", "heist": "Braquage",
          "hotzone": "Zone réservée", "soloshowdown": "Survivant solo", "duoshowdown": "Survivant duo", "trioshowdown": "Survivant trio"}
 BUTS = [1000, 1250, 1500, 1750, 2000, 2500, 3000]
-DEPART = {"actif": ["RUBY", 290, 1000, 1797943417], "faits": [], "pause": {}}
+DEPART = {"actif": None, "faits": [], "pause": {}}
 SUITE, JOURS = 9, 60
 PIECES = [0, 0, 20, 55, 130, 270, 560, 1040, 1840, 3090, 4965, 7765]  # prix total pour atteindre chaque niveau
 ATTENTE = 14 * 86400
@@ -150,4 +150,6 @@ def actualiser(brawlers, jouees, t):
     act = None
     if a: act = [a[0], a[1], a[2], *(ligne(a[0])[3:] if a[0] in L else ["Brawlball", "Razzia de gemmes", "En cours"])]
     return {"faits": [[n, d, b, "Brawlball", "Hors-jeu", "Étape finie"] for n, d, b, _ in E["faits"][-20:]], "actif": act,
-            "suite": [ligne(n) for n in ordre([a[0]] if a else [])[:max(5, SUITE - len(E["faits"]))]], "pause": list(E["pause"]), "douze": list(E.get("douze") or {})}
+            "suite": [ligne(n) for n in ordre([a[0]] if a else [])[:max(5, SUITE - len(E["faits"]))]], "pause": list(E["pause"]), "douze": list(E.get("douze") or {}),
+            # Les prochains à équiper, pour savoir où mettre ses pièces quand toute la route est déjà prête.
+            "apres": [n for n in ordre([a[0]] if a else []) if L[n][1][2] <= 1000 and not pret(brawlers[n])][:5]}
