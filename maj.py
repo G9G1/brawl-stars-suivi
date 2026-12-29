@@ -48,7 +48,7 @@ def deja_vues(rotation, t):
     try:
         with open(SORTIE, encoding="utf-8") as f: v = {(m, c): h for m, c, h in json.load(f).get("vues", [])}
     except (OSError, ValueError): v = {}
-    v.update({(m, c): t for m, c, _ in rotation})
+    v.update({(m, c): t for m, c, *_ in rotation})
     return [[m, c, h] for (m, c), h in v.items() if t - h < 60 * 86400]
 
 def historique(total, t):
@@ -98,7 +98,7 @@ def main():
     # Cartes en cours : facultatif, la page marche sans.
     try:
         # Les créneaux de quelques heures (événements spéciaux) n'apparaissent pas dans le menu du jeu.
-        rot = [[e["event"]["mode"], e["event"]["map"], e["endTime"]] for e in lire(cle, "/events/rotation") or []
+        rot = [[e["event"]["mode"], e["event"]["map"], e["endTime"], e["event"].get("id")] for e in lire(cle, "/events/rotation") or []
                if e["event"].get("map") and heure(e["endTime"]) - heure(e["startTime"]) >= 12 * 3600]
         if rot: neuf["rotation"] = rot
     except (SystemExit, KeyError, TypeError, ValueError) as x: print("Cartes en cours indisponibles :", x)
